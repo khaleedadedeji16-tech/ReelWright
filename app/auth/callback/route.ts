@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { ONBOARDING_PATH } from "@/lib/auth/access";
 import { safeInternalPath } from "@/lib/auth/safe-path";
 import { createClient } from "@/lib/supabase/server";
+import { logAuthError } from "@/lib/auth/error-log";
 
 const EMAIL_LINK_TYPES: readonly EmailOtpType[] = [
   "signup",
@@ -36,12 +37,14 @@ export async function GET(request: NextRequest) {
 
   if (code) {
     const { error } = await supabase.auth.exchangeCodeForSession(code);
+    if (error) logAuthError("auth_callback_code", error);
     succeeded = !error;
   } else if (tokenHash && EMAIL_LINK_TYPES.includes(type as EmailOtpType)) {
     const { error } = await supabase.auth.verifyOtp({
       token_hash: tokenHash,
       type: type as EmailOtpType,
     });
+    if (error) logAuthError("auth_callback_otp", error);
     succeeded = !error;
   }
 

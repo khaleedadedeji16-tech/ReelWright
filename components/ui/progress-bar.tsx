@@ -23,7 +23,7 @@ export function ProgressBar({ value, max = 100, label, className }: ProgressBarP
       className={cn("h-2 w-full overflow-hidden rounded-pill bg-border", className)}
     >
       <div
-        className="h-full rounded-pill bg-accent"
+        className="rw-shimmer h-full rounded-pill transition-[width] duration-700"
         style={{ width: `${percent}%` }}
       />
     </div>

@@ -35,7 +35,10 @@ async function LoginContent({ searchParams }: { searchParams: PageProps<"/login"
 export default function LoginPage({ searchParams }: PageProps<"/login">) {
   return (
     <Card>
-      <h1 className="mb-4 font-heading text-2xl font-semibold">Log in</h1>
+      <h1 className="font-heading text-3xl font-semibold">Welcome back</h1>
+      <p className="mt-1.5 mb-5 text-muted">
+        Log in to plan your next story day and see what your posts brought in.
+      </p>
       <Suspense>
         <LoginContent searchParams={searchParams} />
       </Suspense>

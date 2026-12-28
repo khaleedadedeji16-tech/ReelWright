@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { signUp, type AuthFormState } from "@/lib/auth/actions";
 import { FormMessage } from "./form-message";
+import { PasswordField } from "./password-field";
 
 const initialState: AuthFormState = {};
 
@@ -23,18 +24,20 @@ export function SignupForm() {
         error={state.fieldErrors?.email}
         required
       />
-      <Input
+      <PasswordField
         label="Password (at least 8 characters)"
         name="password"
-        type="password"
         autoComplete="new-password"
         minLength={8}
         error={state.fieldErrors?.password}
-        required
+        showStrength
       />
       <Button type="submit" loading={pending} className="w-full">
-        Create account
+        {pending ? "Creating your account…" : "Create account"}
       </Button>
+      <p className="text-sm text-muted">
+        Next you will pick who you are: author, creator, or Fanvue creator.
+      </p>
     </form>
   );
 }

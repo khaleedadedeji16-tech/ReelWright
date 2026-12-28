@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { logIn, type AuthFormState } from "@/lib/auth/actions";
 import { FormMessage } from "./form-message";
+import { PasswordField } from "./password-field";
 
 const initialState: AuthFormState = {};
 
@@ -24,16 +25,14 @@ export function LoginForm({ next }: { next?: string }) {
         error={state.fieldErrors?.email}
         required
       />
-      <Input
+      <PasswordField
         label="Password"
         name="password"
-        type="password"
         autoComplete="current-password"
         error={state.fieldErrors?.password}
-        required
       />
       <Button type="submit" loading={pending} className="w-full">
-        Log in
+        {pending ? "Logging in…" : "Log in"}
       </Button>
     </form>
   );

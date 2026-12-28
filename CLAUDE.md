@@ -8,15 +8,33 @@ This file is the project memory. Read it before every step.
 
 ReelWright is a platform where three kinds of users — **authors**, **content
 creators**, and **Fanvue creators** — generate AI images and videos through
-ComfyUI on RunPod, then schedule them to post on social platforms.
+locked ComfyUI recipes, then schedule them to post on social platforms.
 
-- Each role gets its own dashboard.
-- There is an admin area, which includes demo versions of the three
+- One engine, three faces: the same connect-power, character, story-plan,
+  video-making, approval, posting and results steps serve all three
+  audiences. The home-page goal differs: book sales, new followers, or new
+  paid fans.
+- Users bring their own power: their own RunPod account or their own PC
+  running the ReelWright Helper app. The owner does not pay for user GPU
+  time, so the money model is monthly plans, not GPU credits.
+- A linked story plan (14 days by default) carries a tracked link per post
+  so clicks and conversions can be credited to the post that caused them.
+- Each role gets its own dashboard. There is an admin control room for the
+  owner's daily work, which also includes demo versions of the three
   dashboards filled with mock data.
+- An AI helper character assists with prompts, story, captions and plain
+  problem explanations. It never posts, spends money, starts jobs by
+  itself, or sees keys. The Help section lets users contact the owner
+  directly about problems, money issues and ideas.
 
 The app is built in 12 steps, one at a time. Done so far: step 1 (project
-setup), step 2 (design system), step 3 (database) and step 4 (login and
-the role picker).
+setup), step 2 (design system), step 3 (database), step 4 (login and
+the role picker) and step 5 (real role dashboards, admin home and admin
+demo dashboards). Safety/database-foundation work for the expanded plan
+is also in progress locally; migrations 0009 and 0010 must be run by the
+owner in the test Supabase project before their new tables exist there.
+Connect-power pages, secret encryption, PC Helper pairing/API, story-day
+job queueing and an admin recipes skeleton are built locally on top.
 
 ## Tech stack
 
@@ -60,18 +78,26 @@ app/
   auth/callback/      where email links and Google sign-in come back to
   onboarding/         the role picker, shown once after first login
   (dashboard)/
-    author/           author dashboard
-    creator/          content creator dashboard
-    fanvue/           Fanvue creator dashboard
+    author/           author dashboard, books/, characters/, story-plans/, power/
+    creator/          creator dashboard, characters/, projects/, story-plans/, power/
+    fanvue/           Fanvue dashboard, personas/, story-plans/, power/
   admin/              admin area
+    recipes/          locked recipe list/edit + test results
     demo/             demo dashboards (mock data)
+  api/helper/         PC Helper API: pair, heartbeat, jobs/claim|complete|fail
     styleguide/       the style guide page
-  security-check/     TEMPORARY page; step 5 removes it
 components/
   ui/                 small reusable pieces (buttons, cards)
   dashboard/          dashboard display components
 lib/
   auth/               access rules, session helpers, login actions
+  dashboard/          dashboard view models (pure) and server loaders
+  content/            content validation (pure), loaders and server actions
+  power/              connect-power validation, loaders, actions, RunPod client
+  secrets/            AES-256-GCM secret locking (core pure/tested, wrapper server-only)
+  helper/             PC Helper pairing codes/tokens and API logic
+  jobs/               story-day job queue action
+  admin/              admin recipe validation and actions
   supabase/           Supabase client helpers (browser, server, admin)
   demo-data/          the ONLY place mock data may live
   database.types.ts   TypeScript types that match the database
@@ -110,6 +136,22 @@ and in the Vercel project settings.
   `NEXT_PUBLIC_` prefix.
 - `NEXT_PUBLIC_ENABLE_GOOGLE_LOGIN` — `true` shows the "Continue with
   Google" button. Default `false`.
+- `REELWRIGHT_SECRET_ENCRYPTION_KEY` — secret, server only. Base64 for
+  exactly 32 random bytes; locks stored RunPod keys/social tokens with
+  AES-256-GCM (`lib/secrets`). Different key per environment (Preview vs
+  Production). Missing/invalid means new secrets are refused, never stored
+  plain. Losing/changing it makes stored secrets unreadable until key
+  rotation exists; keep a copy in a password manager.
+- `REELWRIGHT_SECRET_KEY_VERSION` — positive whole number, start at `1`.
+  Stored on each secret row; only change during planned key rotation.
+- `NEXT_PUBLIC_SITE_URL` — the site's own address, used for links in
+  auth emails and Google sign-in (see `lib/auth/site-url.ts`). Auth
+  links are never built from request headers. Production uses the live
+  address; a Vercel preview may leave it empty to use the preview's own
+  address; local development may leave it empty for
+  `http://localhost:3000`. Never point a test database at the live
+  site. The matching `/auth/callback` address must also be allowed in
+  the Supabase dashboard (Authentication > URL Configuration).
 
 When a later step needs a new variable, add it to `.env.example` with an
 empty value and list it here.
@@ -229,14 +271,102 @@ In `components/dashboard`:
   admin area: side menu (logo, site name, role badge, nav links, bottom
   info card slot, `sidebarAccount` slot, theme toggle), page heading
   (title, subtitle, actions),
-  content, and the floating assistant button (does nothing yet). Everything
+  content, and an optional floating assistant button (pass
+  `assistantLabel={null}` to hide it until the AI helper exists; dashboards
+  hide it so there are no dead buttons). Everything
   it shows comes in as props; it must never contain role-specific content.
   Pass `activeHref` to highlight the current page's link.
 - `logout-button.tsx` — `LogoutButton`, goes in the `sidebarAccount` slot.
 - `protected-area.tsx` — `ProtectedArea`, wraps a protected layout and
   runs the server-side access check (see "Auth and access").
-- `dashboard-placeholder.tsx` — `DashboardPlaceholder`, TEMPORARY. Step 5
-  replaces it with the real dashboards.
+- `role-dashboard.tsx` — `RoleDashboard` and `AdminHomeDashboard` display
+  components plus shared dashboard pieces (`DashboardStatCard`,
+  `DashboardChecklist`, `DashboardList`, `PowerCard`). They only show the
+  view model they are given: real pages pass loader data, admin demo pages
+  pass mock data from `lib/demo-data` to the same components.
+- Content pages use `ContentShell` + `roleNavLinks` for real role
+  navigation (admin demos keep in-page anchors), shared list/detail views
+  in `components/dashboard/content-pages.tsx`, and controlled client forms
+  in `components/dashboard/content-forms.tsx` (onSubmit pattern, as in
+  onboarding). Actions in `lib/content/actions.ts` re-check role access
+  with `requireAccess`, validate input with `lib/content/validation.ts`,
+  use the normal server client, filter every read/write by
+  `user_id = viewer.id`, and verify linked book/character/persona
+  ownership before saving. Persona `approval_status` and story
+  status/recipe/approval/file/post fields are never sent by these actions.
+  Story creation inserts the plan then its day cards and deletes the plan
+  again if day creation fails. If migration 0009 is not in the database
+  yet, story-plan pages show a plain setup-needed card instead of
+  crashing; books/characters/personas/projects use pre-0009 tables. No
+  file uploads or cover/reference URL fetching yet.
+- Dashboard loaders live in `lib/dashboard/loaders.ts` (server only) and
+  view-model types/helpers in `lib/dashboard/view-models.ts` (pure, tested).
+  Role loaders use the normal Supabase server client, never the admin
+  client, and every user-data query explicitly filters `user_id = viewer.id`
+  (the Fanvue profile safety row filters `id = viewer.id`). Queries are
+  bounded and run in parallel. If migration 0009 tables are not in the
+  database yet, those sections show empty/zero states and log server-side;
+  access/auth errors are still handled by `requireAccess` before loading.
+
+- Connect power (`/author/power`, `/creator/power`, `/fanvue/power`) uses
+  shared components/actions in `components/dashboard/power-*.tsx` and
+  `lib/power`. RunPod save creates the connection as `pending` and stores
+  the API key only as an AES-256-GCM bundle (AAD binds user + connection)
+  via the admin client after `requireAccess`; the key is never returned or
+  shown. Test calls only `https://api.runpod.ai/v2/{endpoint_id}/health`
+  with a timeout and no redirects; endpoint IDs are validated as
+  identifiers, never URLs (SSRF guard). Only a passed health test sets
+  `active`/green — saved-but-untested stays red, and health is not a test
+  video. Disconnect deletes secret then connection.
+- PC Helper pairing: the signed-in owner makes a 12-character code
+  (15 minutes, one use, hashed in server-only
+  `pc_helper_pairing_codes`). `POST /api/helper/pair` consumes it and
+  returns a bearer token once; only its SHA-256 hash is stored in
+  server-only `pc_helper_tokens`. `heartbeat`, `jobs/claim`,
+  `jobs/complete` and `jobs/fail` require that token. Claim leases one
+  queued/expired job assigned to that helper (15-minute lease, attempt
+  limit, conditional update) and returns only the frozen workflow
+  snapshot + input blanks — never secrets, never code to execute. Fail
+  requeues while attempts remain, else marks job and story day failed.
+  The Helper app itself is not built yet; file upload/return is later.
+- Story-day jobs: "Make this video" (`lib/jobs/actions.ts`) re-checks
+  access, ownership, scene words, the Fanvue lock (18+ declaration + ID
+  check passed + persona approved, else nothing queues), duplicate active
+  job, a live recipe (plan-assigned, else the single live recipe), and
+  ready power (ready PC first, then tested/active RunPod). It inserts a
+  `queued` job with idempotency key, `max_attempts` 3, story-day/power
+  links, recipe version and frozen snapshot. Migration 0010 adds the
+  one-active-job-per-story-day unique index backstop. RunPod jobs wait
+  safely until the RunPod runner/template step; PC jobs are claimable by
+  the Helper API.
+- Admin recipes (`/admin/recipes`) lists/edits `workflow_templates`
+  metadata, recipe key, status and workflow/input-map/model-manifest JSON
+  (validated objects, no file upload yet), records `recipe_test_results`,
+  sets live recipes active with approval/lock metadata, and writes an
+  `admin_audit_log` row. Actions re-check admin after `requireAccess`.
+- Auth failures log safely server-side via `lib/auth/error-log.ts`
+  (operation, code, status, redacted message) for Vercel runtime logs;
+  user-facing anti-enumeration messages are unchanged. Never log email,
+  password, codes or tokens.
+
+- Marketing homepage (`app/(marketing)/page.tsx`) + `components/marketing`
+  (CSS/SVG demo visual, scroll `Reveal`, pointer `Tilt`): sticky nav with
+  Log in/Sign up, hero promise, three audiences, six steps, features,
+  bring-your-own-power, safety, FAQ, CTA, footer. Demo numbers are always
+  labelled sample; no external images, no fake customer claims, and
+  not-yet-built features (direct posting, payments, AI helper, direct
+  Help, adult generation) are worded as in-build/planned/locked.
+- Auth pages use a split-screen `AuthShell` (demo visual + benefits beside
+  the form; form first on phones), show/hide password, sign-up strength
+  guidance, loading labels, and error messages that take focus. Auth
+  actions and anti-enumeration wording are unchanged.
+- Motion is CSS transforms/transitions only (no 3D library): `rw-*`
+  utilities in `app/globals.css` (gradient text, glow orbs, lift, float,
+  reveal, shimmer, phone tilt, timeline) using design tokens only.
+  `prefers-reduced-motion` disables animation/tilt/reveal transforms.
+  Empty real dashboards show a clearly labelled sample preview card;
+  mock data still lives only in `lib/demo-data` (admin demos) and the
+  homepage/auth demo visuals — never as fake database rows or real data.
 
 Also: `lib/cn.ts` — `cn()` joins class names.
 
@@ -261,8 +391,8 @@ Login is Supabase Auth: email and password with email confirmation
 The rules live in ONE function, `resolveAccess()` in `lib/auth/access.ts`.
 Change the rules there and nowhere else.
 
-- `/author`, `/creator`, `/fanvue`, `/admin`, `/onboarding` and
-  `/security-check` need a logged-in user. Otherwise: the login page, with
+- `/author`, `/creator`, `/fanvue`, `/admin` and `/onboarding` need a
+  logged-in user. Otherwise: the login page, with
   a `next` value so they return afterwards.
 - Logged in with no role: always sent to `/onboarding`.
 - Logged in with a role: `/onboarding` and the auth pages (`/login`,
@@ -314,9 +444,14 @@ Supabase to confirm the session rather than trusting the cookie.
   from a fixed list. Never show text taken from the address.
 - All login actions are in `lib/auth/actions.ts`. `/auth/callback` handles
   email links and Google.
-- **`/security-check` is temporary** (shows what the logged-in user can
-  read). **Step 5 removes it**, including its entry in
-  `lib/auth/access.ts` and this note.
+- Auth email and Google links are built from `getSiteOrigin()`
+  (`lib/auth/site-url.ts`), never from request headers, so a crafted
+  request cannot make Supabase email a link to another site.
+- Changing a password ends every other signed-in session
+  (`signOut({ scope: "others" })`); the current session stays signed
+  in. Logging out is explicitly global (every device). If Supabase
+  asks for reauthentication, the user is told to request a fresh reset
+  link rather than shown a dead-end error.
 
 ## Database
 
@@ -349,6 +484,12 @@ People
   role, is_admin, time zone, plan, age_confirmed, age_confirmed_at,
   id_check_status. Only the ID check status is stored, never documents.
   `age_confirmed` is a self-declaration, not an ID check.
+- `user_roles` — every role a user holds, with one `is_primary` row.
+  Migration 0009 mirrors `profiles.role` into the primary row by trigger,
+  so onboarding/access keep reading `profiles.role` today. Migration path
+  for a second role: server code adds a row here (Fanvue still needs age
+  confirmation/approval), then access code is taught to read this table,
+  and only then may `profiles.role` be retired. Users never write it.
 
 Creative work
 - `files` — every uploaded or generated file. Stores only the storage key
@@ -360,31 +501,112 @@ Creative work
 - `projects` — one piece of work (trailer, clip, image post and so on),
   optionally linked to a book and a persona.
 - `scenes` — the storyboard rows of a project, in `position` order.
+- `story_plans` — one linked story for one audience/goal (author/book
+  sales, creator/followers, Fanvue/paid fans), with book/character/persona
+  links, the locked recipe reference/version, destination URL, dates and
+  status. Recipe and status are server-set.
+- `story_days` — one row per story day: scene words, hook, caption,
+  hashtags, status, and links to project/scene/file/post/tracked link.
+  Status, approval, file and post links are server-set.
 
 Generation
-- `workflow_templates` — ComfyUI workflows uploaded by the admin.
-- `jobs` — one generation job: status, GPU source, cost, credits.
-- `gpu_connections` — a user's own GPU setup (no secrets).
+- `workflow_templates` — locked ComfyUI recipes uploaded by the admin,
+  with a stable `recipe_key`, version, life-cycle `status`
+  (draft/testing/live/paused/retired), model manifest and approval
+  metadata. `is_active` is kept for compatibility; live means active.
+- `recipe_test_results` — proof a recipe works: total/good/failed videos,
+  average time and cost. Admin only.
+- `jobs` — one generation job: status, GPU source, cost, credits, story
+  day, PC helper / GPU connection, attempt limits, worker lease
+  (owner + expiry), idempotency key, plain `error_code`, recipe version
+  and a frozen workflow snapshot.
+- `gpu_connections` — a user's own GPU setup (no secrets), with a display
+  name for the connect-power page and admin room. Migration 0010 adds
+  `last_error_code` for the plain RunPod test result. `pending`/`error`
+  is saved-but-not-ready; only `active` (health test passed) is green.
+- `pc_helpers` — one linked PC running the Helper app: name, app/ComfyUI
+  versions, GPU summary, readiness/status and last-seen time. No pairing
+  tokens or other secrets. Pairing/heartbeat are server code.
+- `pc_helper_pairing_codes` / `pc_helper_tokens` (migration 0010) —
+  SHA-256 hashes only, RLS on with no policies, service role only.
+  Pairing codes expire in 15 minutes and work once; helper tokens are
+  returned to the Helper app once and revoked on disconnect.
+
+Results
+- `tracked_links` — one short code per post/story day pointing at the
+  destination URL, with click/conversion counters kept by trigger.
+  Server-created; users read their own and may disable a link.
+- `link_clicks` — click/conversion events. No raw IP addresses are stored:
+  only referring host, coarse browser family and optional country code.
+  Server-recorded; users read their own.
 
 Money
+- `subscription_plans` — monthly/yearly ReelWright plans and their limits
+  (story plans, AI helper chats per day, connected accounts). Active
+  plans are readable by signed-in users; only admins write them. No plan
+  rows are seeded by migrations.
+- `subscriptions`, `payments`, `refunds` — provider ids, statuses,
+  amounts, currency and periods only. Never card data. Users read their
+  own; all writes are server code from provider webhooks/actions.
+  `profiles.plan` remains a plain-text summary until app code reads
+  subscriptions.
 - `credit_wallets` — one per user: `balance` (all credits owned, including
   held) and `held` (reserved for running jobs). Available = balance - held.
 - `credit_transactions` — the ledger. `amount` is always positive and
   `kind` says what happened. Rows are never edited or deleted.
-- Plans and subscriptions tables come in step 7. `profiles.plan` is plain
-  text until then.
+- Credit tables are kept for now even though monthly plans are preferred;
+  removing them is a later, separate migration and product decision.
 
 Publishing
-- `connected_accounts` — a user's linked social account (no secrets).
-- `scheduled_posts` — a post to publish: content, platforms, time, status.
+- `connected_accounts` — a user's linked social account (no secrets),
+  including the granted `scopes`.
+- `scheduled_posts` — the post content/summary row: file, caption,
+  hashtags, time, story day and tracked link. Its `platforms`, `status`,
+  `post_url` and `error_message` columns are compatibility summaries.
+- `post_targets` — one row per platform a post goes to, each with its own
+  connected account, status, scheduled/posted times, live `post_url`,
+  external id, attempts, worker lease, idempotency key and plain error.
+  This is the per-platform source of truth; server code maintains the
+  `scheduled_posts` summary. Keeping Fanvue targets separate from public
+  promo targets is a safety rule, not just bookkeeping.
+
+Help, AI helper, safety and admin
+- `help_tickets` / `help_messages` — direct contact with the owner about
+  problems and money issues, optionally carrying the page, failed job,
+  story/post and power readiness. Messages are immutable; internal notes
+  are admin-only.
+- `ideas` / `idea_votes` — user improvement ideas with votes. Signed-in
+  users can browse ideas; status and the cached vote count are
+  server/admin controlled.
+- `ai_helper_chats` / `ai_helper_messages` — helper conversations.
+  Users may add only their own words from the browser and may delete
+  chats/messages. Assistant replies, model, tokens and cost are
+  server-written.
+- `ai_helper_usage_daily` — one row per user per UTC day counting chats,
+  messages, tokens and cost, kept by trigger for plan limits. Deleting a
+  chat does not reset usage.
+- `safety_reports` — flagged/reported content and the moderation
+  decision. Reporters read their own reports; subjects do not. Decisions
+  are admin/server only.
+- `admin_audit_log` — admin control-room actions. Admins read it; only
+  server code inserts; nobody updates or deletes through the API roles.
+  Metadata must never contain secrets.
 
 Secrets
 - `gpu_connection_secrets` — RunPod API keys.
 - `connected_account_secrets` — social login tokens.
 - Both have row level security on and **no policies at all**, so only
-  server code with the service role key can touch them. The values are
-  stored unencrypted for now; **encrypting them is step 8**. Do not store
-  real keys in them before then.
+  server code with the service role key can touch them. Migration 0009
+  adds encryption support fields (`ciphertext`, `nonce`, `key_version`,
+  `algorithm`, `encrypted_at`) and a check that a row holds either the
+  legacy plaintext form or the encrypted bundle, never both. For
+  connected accounts the ciphertext is expected to hold the token pair as
+  one encrypted JSON bundle. App code now encrypts/decrypts with
+  AES-256-GCM (`lib/secrets`, AAD binds user/table/row) and refuses new
+  secrets when `REELWRIGHT_SECRET_ENCRYPTION_KEY` is missing/invalid —
+  there is no plaintext fallback for new secrets. Still do not store real
+  keys in an environment until that env key is set there and this code is
+  deployed and tested there.
 
 A trigger on `auth.users` (`handle_new_user`) creates the profile and the
 credit wallet when someone signs up.
@@ -393,8 +615,8 @@ credit wallet when someone signs up.
 
 - Row level security is on for every table.
 - Users can read only their own rows. Admins can read every table except
-  the two secrets tables. Admin status is checked with
-  `public.is_admin()`, a security definer function, so policies do not
+  the two secrets tables (and internal help notes stay admin-only).
+  Admin status is checked with `public.is_admin()`, a security definer function, so policies do not
   loop back on `profiles`.
 - A row may only link to things its owner owns (the `owns_file`,
   `owns_book`, `owns_persona`, `owns_project` checks in the policies).
@@ -408,7 +630,23 @@ credit wallet when someone signs up.
 | `scheduled_posts` | read, add, change, delete own content; status only draft or scheduled; not while posting. Never safety_status, post_url, error_message. Editing the file, caption or hashtags resets safety_status |
 | `gpu_connections`, `connected_accounts` | read own, delete own (disconnect) |
 | `files`, `jobs`, `credit_wallets`, `credit_transactions` | read own only |
-| `workflow_templates` | nothing (admins: everything) |
+| `user_roles` | read own only |
+| `story_plans`, `story_days` | read, add, change, delete own content; never recipe, status, approval, produced file or post link |
+| `tracked_links` | read own; disable own |
+| `link_clicks`, `ai_helper_usage_daily` | read own only |
+| `post_targets` | read, add, change, delete own draft/scheduled/failed targets; never posted state, live URL, attempts, lease or error |
+| `pc_helpers` | read own, rename own, delete own (disconnect) |
+| `pc_helper_pairing_codes`, `pc_helper_tokens` | nothing (server only, no policies) |
+| `help_tickets` | read own, add own, reopen/resolve/close own |
+| `help_messages` | read own ticket (not internal notes), add own words |
+| `ideas` | read all signed-in ideas; add/change/delete own while open |
+| `idea_votes` | read, add, delete own vote |
+| `ai_helper_chats`, `ai_helper_messages` | read/add/delete own; browser adds only user-role messages |
+| `safety_reports` | read own reports, add own report |
+| `subscription_plans` | read active plans (admins: everything) |
+| `subscriptions`, `payments`, `refunds` | read own only |
+| `admin_audit_log` | nothing (admins: read only) |
+| `workflow_templates`, `recipe_test_results` | nothing (admins: everything) |
 | the two `_secrets` tables | nothing |
 
 - Everything not in that table happens in **server code using
@@ -416,7 +654,13 @@ credit wallet when someone signs up.
   age_confirmed_at, is_admin, plan, id_check_status, all credit
   changes, creating and updating jobs (status, cost, GPU seconds,
   credits), creating and deleting files, approvals, safety results,
-  connecting GPUs and social accounts, and anything touching secrets.
+  connecting GPUs and social accounts, adding user roles, story recipe/
+  status, story-day status/approval/file/post links, tracked-link
+  creation and click recording, post-target posting state/attempts/lease/
+  errors, PC helper pairing/heartbeat/readiness, help priority and admin
+  replies, idea status, AI helper replies/usage, safety decisions, audit
+  rows, subscription/payment/refund writes, and anything touching
+  secrets.
 - `createAdminClient()` skips every rule above. Use it only in server
   code, only for those jobs, and always check who the signed-in user is
   first with the normal server client.
@@ -434,5 +678,7 @@ Supabase clients expect; all three client helpers are typed with it. Use
 
 - `npm run dev` — start the local dev server
 - `npm run lint` — run the linter
+- `npm test` — run the focused tests in `tests/` (Node's built-in test
+  runner; no extra test dependency)
 - `npm run build` — production build
 - `npm run db:combine` — rebuild `supabase/all-in-one.sql`

@@ -27,7 +27,7 @@ export function ForgotPasswordForm() {
         required
       />
       <Button type="submit" loading={pending} className="w-full">
-        Send reset link
+        {pending ? "Sending…" : "Send reset link"}
       </Button>
     </form>
   );

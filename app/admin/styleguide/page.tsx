@@ -1,6 +1,12 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { AppShell } from "@/components/dashboard/app-shell";
+import {
+  DashboardChecklist,
+  DashboardList,
+  DashboardStatCard,
+  PowerCard,
+} from "@/components/dashboard/role-dashboard";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -42,6 +48,7 @@ const navLinks = [
   { href: "/admin/styleguide#forms", label: "Forms" },
   { href: "/admin/styleguide#tables", label: "Tables" },
   { href: "/admin/styleguide#feedback", label: "Progress and loading" },
+  { href: "/admin/styleguide#dashboard", label: "Dashboard pieces" },
   { href: "/admin/styleguide#shell", label: "App shell" },
 ];
 
@@ -425,13 +432,67 @@ export default async function StyleGuidePage() {
           />
         </Section>
 
+        <Section id="dashboard" title="Dashboard pieces">
+          <p className="text-muted">
+            Role dashboards and admin demos share these display pieces. Real
+            pages pass database data; demo pages pass mock data from
+            lib/demo-data.
+          </p>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <DashboardStatCard stat={{ label: "Clicks", value: "1,284", detail: "From tracked links" }} />
+            <DashboardStatCard stat={{ label: "Sales", value: "96", detail: "Tracked conversions", tone: "success" }} />
+            <DashboardStatCard stat={{ label: "Active jobs", value: "2", detail: "Waiting or making now", tone: "info" }} />
+          </div>
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <DashboardChecklist
+              items={[
+                { label: "Connect your power", detail: "RunPod or PC.", done: true },
+                { label: "Make a story plan", detail: "One linked story.", done: false },
+              ]}
+            />
+            <PowerCard
+              power={{
+                state: "ready",
+                headline: "Your power is ready",
+                detail: "Jobs go to the user's RunPod or PC.",
+                items: [
+                  {
+                    id: "sample-pc",
+                    title: "Studio PC",
+                    detail: "PC helper",
+                    meta: "Last seen today",
+                    status: "Ready",
+                    tone: "success",
+                  },
+                ],
+              }}
+            />
+          </div>
+          <Card title="Dashboard list">
+            <DashboardList
+              items={[
+                {
+                  id: "sample-post",
+                  title: "Sample scheduled post",
+                  detail: "TikTok, Instagram",
+                  meta: "Tomorrow, 7:00 pm",
+                  status: "Scheduled",
+                  tone: "info",
+                },
+              ]}
+              emptyTitle="Nothing here yet"
+              emptyDetail="Items will appear here."
+            />
+          </Card>
+        </Section>
+
         <Section id="shell" title="App shell">
           <Card>
             <p>
               This whole page sits inside the app shell: the side menu with the
               site name, role badge, links, info card and theme switch; the page
-              heading with action buttons; and the floating assistant button at
-              the bottom right.
+              heading with action buttons. The floating assistant button is
+              hidden on dashboards until the AI helper exists.
             </p>
             <p className="mt-2 text-muted">
               Make the window narrow, or open this on a phone, to see the side

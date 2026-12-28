@@ -30,8 +30,8 @@ export type AppShellProps = {
   subtitle?: string;
   /** Buttons shown at the right of the page heading. */
   actions?: ReactNode;
-  /** Text on the floating assistant button. */
-  assistantLabel?: string;
+  /** Text on the floating assistant button. Pass null to hide it until the assistant exists. */
+  assistantLabel?: string | null;
   /** Page content. */
   children: ReactNode;
 };
@@ -171,14 +171,15 @@ export function AppShell({
         <main className="flex-1 px-4 pt-6 pb-28 sm:px-8">{children}</main>
       </div>
 
-      {/* Does nothing yet; the assistant is built in a later step. */}
-      <button
-        type="button"
-        className="fixed right-4 bottom-4 z-20 inline-flex h-12 items-center gap-2 rounded-pill bg-inverse px-5 font-medium text-inverse-contrast shadow-float hover:opacity-90 sm:right-6 sm:bottom-6"
-      >
-        <ChatIcon />
-        {assistantLabel}
-      </button>
+      {assistantLabel ? (
+        <button
+          type="button"
+          className="fixed right-4 bottom-4 z-20 inline-flex h-12 items-center gap-2 rounded-pill bg-inverse px-5 font-medium text-inverse-contrast shadow-float hover:opacity-90 sm:right-6 sm:bottom-6"
+        >
+          <ChatIcon />
+          {assistantLabel}
+        </button>
+      ) : null}
     </div>
   );
 }

@@ -1,11 +1,12 @@
 "use server";
 
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { homePathFor, ONBOARDING_PATH, resolveAccess } from "./access";
 import { safeInternalPath } from "./safe-path";
 import { getViewer } from "./session";
+import { getSiteOrigin } from "./site-url";
+import { logAuthError } from "./error-log";
 
 /** What a form gets back when it cannot continue. */
 export type AuthFormState = {
@@ -33,16 +34,6 @@ function looksLikeEmail(value: string): boolean {
 
 function isRateLimited(error: { status?: number; code?: string }): boolean {
   return error.status === 429 || (error.code ?? "").startsWith("over_");
-}
-
-/** The address of this site as the visitor sees it, for links in emails. */
-async function getSiteOrigin(): Promise<string> {
-  const headerList = await headers();
-  const origin = headerList.get("origin");
-  if (origin) return origin;
-  const host = headerList.get("x-forwarded-host") ?? headerList.get("host");
-  const protocol = headerList.get("x-forwarded-proto") ?? "https";
-  return `${protocol}://${host}`;
 }
 
 /**
@@ -83,6 +74,7 @@ export async function logIn(
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword({ email, password });
   if (error) {
+    logAuthError("login", error);
     if (isRateLimited(error)) return { email, error: TOO_MANY_ATTEMPTS };
     // One message for every failure, so it never reveals whether the email
     // has an account.
@@ -115,7 +107,7 @@ export async function signUp(
     };
   }
 
-  const origin = await getSiteOrigin();
+  const origin = getSiteOrigin();
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signUp({
     email,
@@ -124,6 +116,7 @@ export async function signUp(
   });
 
   if (error) {
+    logAuthError("signup", error);
     if (isRateLimited(error)) return { email, error: TOO_MANY_ATTEMPTS };
     if (error.code === "weak_password") {
       return {
@@ -153,11 +146,12 @@ export async function requestPasswordReset(
     return { email, fieldErrors: { email: "Enter a valid email address." } };
   }
 
-  const origin = await getSiteOrigin();
+  const origin = getSiteOrigin();
   const supabase = await createClient();
   const { error } = await supabase.auth.resetPasswordForEmail(email, {
     redirectTo: callbackUrl(origin, "/reset-password"),
   });
+  if (error) logAuthError("password_reset_request", error);
   if (error && isRateLimited(error)) return { email, error: TOO_MANY_ATTEMPTS };
 
   // Same page whether or not the email has an account.
@@ -183,11 +177,14 @@ export async function updatePassword(
   const supabase = await createClient();
   const {
     data: { user },
+    error: userError,
   } = await supabase.auth.getUser();
+  if (userError) logAuthError("get_user", userError);
   if (!user) redirect("/forgot-password");
 
   const { error } = await supabase.auth.updateUser({ password });
   if (error) {
+    logAuthError("password_update", error);
     if (isRateLimited(error)) return { error: TOO_MANY_ATTEMPTS };
     if (error.code === "same_password") {
       return {
@@ -197,15 +194,42 @@ export async function updatePassword(
     if (error.code === "weak_password") {
       return { fieldErrors: { password: "Choose a stronger password." } };
     }
+    // Supabase can require a fresh sign-in before a password change when
+    // "Secure password change" is on and this session is old. A reset
+    // link creates a fresh session, so send the user to request one
+    // instead of showing a dead-end error.
+    if (
+      error.code === "reauthentication_needed" ||
+      error.code === "reauth_nonce_missing" ||
+      error.code === "reauthentication_not_valid"
+    ) {
+      return {
+        error:
+          "For your safety, request a new password reset link and use it straight away.",
+      };
+    }
+    if (error.code === "session_not_found" || error.code === "session_expired") {
+      redirect("/forgot-password");
+    }
     return { error: TRY_AGAIN };
   }
+
+  // A new password should end every other signed-in session, in case one
+  // of them belongs to somebody else. This session stays signed in. If
+  // ending the others fails, the password has still changed, so do not
+  // trap the user on this page.
+  const { error: signOutError } = await supabase.auth.signOut({ scope: "others" });
+  if (signOutError) logAuthError("password_update_sign_out_others", signOutError);
 
   redirect(await destinationAfterLogin(null));
 }
 
 export async function logOut(): Promise<void> {
   const supabase = await createClient();
-  await supabase.auth.signOut();
+  // Explicit, so the behaviour is a choice rather than a library default:
+  // logging out ends the session on every device.
+  const { error } = await supabase.auth.signOut({ scope: "global" });
+  if (error) logAuthError("logout", error);
   redirect("/login");
 }
 
@@ -214,12 +238,13 @@ export async function continueWithGoogle(formData: FormData): Promise<void> {
     redirect("/login");
   }
   const next = safeInternalPath(readText(formData, "next")) ?? ONBOARDING_PATH;
-  const origin = await getSiteOrigin();
+  const origin = getSiteOrigin();
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: "google",
     options: { redirectTo: callbackUrl(origin, next) },
   });
+  if (error) logAuthError("google_oauth", error);
   if (error || !data.url) redirect("/login?error=google");
   // This address is Google's sign-in page, as returned by Supabase.
   redirect(data.url);

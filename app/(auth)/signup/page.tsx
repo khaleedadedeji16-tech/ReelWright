@@ -11,7 +11,11 @@ const googleEnabled = process.env.NEXT_PUBLIC_ENABLE_GOOGLE_LOGIN === "true";
 export default function SignupPage() {
   return (
     <Card>
-      <h1 className="mb-4 font-heading text-2xl font-semibold">Create your account</h1>
+      <h1 className="font-heading text-3xl font-semibold">Create your account</h1>
+      <p className="mt-1.5 mb-5 text-muted">
+        One character, a linked 14-day story, tracked links and clear results.
+        Payments are not switched on yet.
+      </p>
       <div className="flex flex-col gap-4">
         {googleEnabled ? <GoogleButton /> : null}
         <SignupForm />

@@ -1,5 +1,5 @@
-import { CenteredPage } from "@/components/ui/centered-page";
+import { AuthShell } from "./_components/auth-shell";
 
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
-  return <CenteredPage>{children}</CenteredPage>;
+  return <AuthShell>{children}</AuthShell>;
 }

@@ -1,4 +1,6 @@
-import { DASHBOARD_PATHS, type UserRole } from "./roles";
+// The .ts extension lets Node's built-in test runner import this file
+// directly (see tests/auth-safety.test.mts).
+import { DASHBOARD_PATHS, type UserRole } from "./roles.ts";
 
 /**
  * The rules for who can open what. This one function is used twice for
@@ -20,9 +22,6 @@ export const ONBOARDING_PATH = "/onboarding";
 
 /** Pages for people who are not logged in yet. */
 const GUEST_ONLY_PATHS = ["/login", "/signup", "/forgot-password", "/check-email"];
-
-/** Pages any logged-in user with a role may open. */
-const SIGNED_IN_PATHS = ["/security-check"];
 
 function isUnder(pathname: string, base: string): boolean {
   return pathname === base || pathname.startsWith(`${base}/`);
@@ -48,7 +47,6 @@ type Area =
   | "guest-only"
   | "reset-password"
   | "onboarding"
-  | "signed-in"
   | "admin"
   | UserRole;
 
@@ -56,7 +54,6 @@ function resolveArea(pathname: string): Area {
   if (GUEST_ONLY_PATHS.some((path) => isUnder(pathname, path))) return "guest-only";
   if (isUnder(pathname, "/reset-password")) return "reset-password";
   if (isUnder(pathname, ONBOARDING_PATH)) return "onboarding";
-  if (SIGNED_IN_PATHS.some((path) => isUnder(pathname, path))) return "signed-in";
   if (isUnder(pathname, "/admin")) return "admin";
   for (const role of Object.keys(DASHBOARD_PATHS) as UserRole[]) {
     if (isUnder(pathname, DASHBOARD_PATHS[role])) return role;
@@ -97,8 +94,6 @@ export function resolveAccess(
   if (area === "onboarding") {
     return { type: "redirect", to: homePathFor(viewer) };
   }
-
-  if (area === "signed-in") return allow;
 
   // The admin area: everyone else gets "not found", so it is not revealed.
   if (area === "admin") {
