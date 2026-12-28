@@ -128,3 +128,58 @@ test("security headers are present without a strict script policy", async () => 
     /max-age=63072000/,
   );
 });
+
+test("an admin with no role can reach the admin room without onboarding", () => {
+  const adminNoRole = { role: null, isAdmin: true } as const;
+  assert.deepEqual(resolveAccess("/admin", adminNoRole), { type: "allow" });
+  assert.deepEqual(resolveAccess("/admin/safety", adminNoRole), { type: "allow" });
+  // Onboarding stays open if they want a role, but is never forced.
+  assert.deepEqual(resolveAccess("/onboarding", adminNoRole), { type: "allow" });
+  // A non-admin with no role still goes to onboarding, admin included.
+  assert.deepEqual(resolveAccess("/admin", { role: null, isAdmin: false }), {
+    type: "redirect",
+    to: "/onboarding",
+  });
+});
+
+test("blocked and closed accounts keep only Settings and Help", () => {
+  const blocked = { role: "fanvue", isAdmin: false, accountStatus: "blocked" } as const;
+  assert.deepEqual(resolveAccess("/fanvue", blocked), {
+    type: "redirect",
+    to: "/fanvue/settings",
+  });
+  assert.deepEqual(resolveAccess("/fanvue/posts", blocked), {
+    type: "redirect",
+    to: "/fanvue/settings",
+  });
+  assert.deepEqual(resolveAccess("/fanvue/settings", blocked), { type: "allow" });
+  assert.deepEqual(resolveAccess("/fanvue/help", blocked), { type: "allow" });
+  assert.deepEqual(resolveAccess("/fanvue/help/abc", blocked), { type: "allow" });
+  assert.deepEqual(resolveAccess("/reset-password", blocked), { type: "allow" });
+
+  const closed = { role: "author", isAdmin: false, accountStatus: "closed" } as const;
+  assert.deepEqual(resolveAccess("/author/story-plans", closed), {
+    type: "redirect",
+    to: "/author/settings",
+  });
+  assert.deepEqual(resolveAccess("/author/settings", closed), { type: "allow" });
+
+  // Warned accounts work as normal, and admins are never locked out.
+  assert.deepEqual(
+    resolveAccess("/creator/posts", {
+      role: "creator",
+      isAdmin: false,
+      accountStatus: "warned",
+    }),
+    { type: "allow" },
+  );
+  assert.deepEqual(
+    resolveAccess("/admin", { role: null, isAdmin: true, accountStatus: "blocked" }),
+    { type: "allow" },
+  );
+  // Blocked with no role lands on onboarding, which shows the status.
+  assert.deepEqual(
+    resolveAccess("/author", { role: null, isAdmin: false, accountStatus: "blocked" }),
+    { type: "redirect", to: "/onboarding" },
+  );
+});

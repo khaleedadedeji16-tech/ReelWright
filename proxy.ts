@@ -45,12 +45,28 @@ export async function proxy(request: NextRequest) {
   let viewer: AccessViewer = null;
   if (userId) {
     // The user's own profile row, read with their own permissions.
-    const { data: profile } = await supabase
+    // account_status arrives with migration 0011; fall back to the older
+    // columns until the owner runs it (account treated as active).
+    let { data: profile } = await supabase
       .from("profiles")
-      .select("role, is_admin")
+      .select("role, is_admin, account_status")
       .eq("id", userId)
       .maybeSingle();
-    viewer = { role: profile?.role ?? null, isAdmin: profile?.is_admin ?? false };
+    if (!profile) {
+      const fallback = await supabase
+        .from("profiles")
+        .select("role, is_admin")
+        .eq("id", userId)
+        .maybeSingle();
+      profile = fallback.data
+        ? { ...fallback.data, account_status: "active" as const }
+        : null;
+    }
+    viewer = {
+      role: profile?.role ?? null,
+      isAdmin: profile?.is_admin ?? false,
+      accountStatus: profile?.account_status ?? "active",
+    };
   }
 
   const decision = resolveAccess(pathname, viewer, search);

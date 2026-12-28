@@ -5,6 +5,7 @@ import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { resolveAccess } from "./access";
 import type { UserRole } from "./roles";
+import type { AccountStatus } from "@/lib/safety/validation";
 
 /** The logged-in user, as the app needs to know them. */
 export type Viewer = {
@@ -14,6 +15,7 @@ export type Viewer = {
   role: UserRole | null;
   isAdmin: boolean;
   timeZone: string;
+  accountStatus: AccountStatus;
 };
 
 /**
@@ -28,11 +30,24 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
   } = await supabase.auth.getUser();
   if (!user) return null;
 
-  const { data: profile } = await supabase
+  // account_status arrives with migration 0011. Until the owner runs it,
+  // that select fails, so fall back to the pre-0011 columns and treat the
+  // account as active rather than locking everyone out.
+  let { data: profile } = await supabase
     .from("profiles")
-    .select("display_name, role, is_admin, time_zone")
+    .select("display_name, role, is_admin, time_zone, account_status")
     .eq("id", user.id)
     .maybeSingle();
+  if (!profile) {
+    const fallback = await supabase
+      .from("profiles")
+      .select("display_name, role, is_admin, time_zone")
+      .eq("id", user.id)
+      .maybeSingle();
+    profile = fallback.data
+      ? { ...fallback.data, account_status: "active" as const }
+      : null;
+  }
 
   return {
     id: user.id,
@@ -41,6 +56,7 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
     role: profile?.role ?? null,
     isAdmin: profile?.is_admin ?? false,
     timeZone: profile?.time_zone ?? "UTC",
+    accountStatus: profile?.account_status ?? "active",
   };
 });
 
@@ -55,7 +71,9 @@ export async function requireAccess(pathname: string): Promise<Viewer> {
   const viewer = await getViewer();
   const decision = resolveAccess(
     pathname,
-    viewer ? { role: viewer.role, isAdmin: viewer.isAdmin } : null,
+    viewer
+      ? { role: viewer.role, isAdmin: viewer.isAdmin, accountStatus: viewer.accountStatus }
+      : null,
   );
   if (decision.type === "redirect") redirect(decision.to);
   if (decision.type === "not-found" || !viewer) notFound();

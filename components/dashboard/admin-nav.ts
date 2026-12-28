@@ -12,6 +12,7 @@ const ADMIN_NAV: AppShellNavLink[] = [
   { href: "/admin/help", label: "Help" },
   { href: "/admin/ideas", label: "Ideas" },
   { href: "/admin/recipes", label: "Recipes" },
+  { href: "/admin/money", label: "Money" },
   { href: "/admin/settings", label: "Settings" },
   { href: "/admin/demo/author", label: "Author demo" },
   { href: "/admin/demo/creator", label: "Creator demo" },

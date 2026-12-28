@@ -4,6 +4,7 @@ import { requireAccess } from "@/lib/auth/session";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { getAiHelperUsageToday } from "./loaders";
+import { loadEffectiveLimits } from "@/lib/money/loaders";
 import { isMissingAiHelperTableError } from "./provider-config";
 import { askAiHelperProvider, getAiHelperProviderStatus } from "./provider";
 import {
@@ -86,7 +87,14 @@ export async function askAiHelper(input: AiHelperAskInput): Promise<AiHelperAskR
 
   // Actions are untrusted entry points: re-check role access here.
   const viewer = await requireAccess(`/${input.role}`);
-  const { dailyLimit } = getAiHelperProviderStatus();
+  const { dailyLimit: envDailyLimit } = getAiHelperProviderStatus();
+  // Plan limit can lower the daily cap; the env value stays the hard
+  // cost ceiling even for paid plans.
+  const { limits } = await loadEffectiveLimits(viewer);
+  const dailyLimit =
+    limits.aiHelperDaily === null
+      ? envDailyLimit
+      : Math.min(envDailyLimit, limits.aiHelperDaily);
 
   // The local answer is always ready. Guardrail refusals never go to a
   // provider, and any provider failure falls back to these words.

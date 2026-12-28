@@ -14,6 +14,8 @@ export function roleNavLinks(role: DashboardRole): AppShellNavLink[] {
       { href: `${base}/posts`, label: "Posts" },
       { href: `${base}/results`, label: "Results" },
       { href: `${base}/power`, label: "Connect power" },
+      { href: `${base}/plans`, label: "Plans" },
+      { href: `${base}/settings`, label: "Settings" },
       { href: `${base}/help`, label: "Help" },
       { href: `${base}/ideas`, label: "Ideas" },
     ];
@@ -27,6 +29,8 @@ export function roleNavLinks(role: DashboardRole): AppShellNavLink[] {
       { href: `${base}/posts`, label: "Posts" },
       { href: `${base}/results`, label: "Results" },
       { href: `${base}/power`, label: "Connect power" },
+      { href: `${base}/plans`, label: "Plans" },
+      { href: `${base}/settings`, label: "Settings" },
       { href: `${base}/help`, label: "Help" },
       { href: `${base}/ideas`, label: "Ideas" },
     ];
@@ -38,6 +42,8 @@ export function roleNavLinks(role: DashboardRole): AppShellNavLink[] {
     { href: `${base}/posts`, label: "Posts" },
     { href: `${base}/results`, label: "Results" },
     { href: `${base}/power`, label: "Connect power" },
+    { href: `${base}/plans`, label: "Plans" },
+    { href: `${base}/settings`, label: "Settings" },
     { href: `${base}/help`, label: "Help" },
     { href: `${base}/ideas`, label: "Ideas" },
   ];

@@ -2,21 +2,35 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { AdminSafetyView } from "@/components/dashboard/admin-control-pages";
 import { AdminShell } from "@/components/dashboard/admin-shell";
+import {
+  AccountSafetyListView,
+  PersonaQueueView,
+} from "@/components/dashboard/safety-admin-pages";
 import { loadAdminSafety } from "@/lib/admin/control-loaders";
 import { requireAccess } from "@/lib/auth/session";
+import {
+  loadAccountSafetyList,
+  loadPersonaQueue,
+} from "@/lib/safety/loaders";
 
 async function SafetyContent() {
   const viewer = await requireAccess("/admin/safety");
   if (!viewer.isAdmin) notFound();
-  const section = await loadAdminSafety(viewer);
+  const [section, personas, accounts] = await Promise.all([
+    loadAdminSafety(viewer),
+    loadPersonaQueue(viewer),
+    loadAccountSafetyList(viewer),
+  ]);
 
   return (
     <AdminShell
       activeHref="/admin/safety"
       title="Safety"
-      subtitle="Flagged and reported content. Record a plain decision for each report; every decision is written to the audit log."
+      subtitle="Reports, persona approvals, age-check results and account warnings, blocks and closures. Every decision is written to the audit log."
     >
+      <PersonaQueueView data={personas} timeZone={viewer.timeZone} />
       <AdminSafetyView section={section} timeZone={viewer.timeZone} />
+      <AccountSafetyListView data={accounts} timeZone={viewer.timeZone} />
     </AdminShell>
   );
 }

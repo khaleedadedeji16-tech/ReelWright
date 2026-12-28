@@ -1,0 +1,96 @@
+{
+  "templateStatus": "placeholder_needs_validation",
+  "warning": "TEMPLATE ONLY. This is not a runnable ComfyUI workflow yet. Replace every TODO node id with the real node id from a workflow exported from ComfyUI in API format, choose the real models, hash them, then run the 20-video test before anyone sets this recipe live.",
+  "comfyui": {
+    "apiFormat": true,
+    "exportHow": "In ComfyUI: build the graph, then Save (API Format). Paste that JSON here as prompt, keeping the blank wiring in inputMap.",
+    "prompt": {
+      "TODO_STILL_CHARACTER_IMAGE_NODE": {
+        "class_type": "TODO_LoadImage_or_identity_node",
+        "inputs": {
+          "image": "{{characterImage}}"
+        },
+        "_meta": {
+          "title": "Character reference image (placeholder)"
+        }
+      },
+      "TODO_STILL_SCENE_PROMPT_NODE": {
+        "class_type": "TODO_CLIPTextEncode",
+        "inputs": {
+          "text": "{{scene}}"
+        },
+        "_meta": {
+          "title": "Scene prompt (placeholder)"
+        }
+      },
+      "TODO_STILL_NEGATIVE_PROMPT_NODE": {
+        "class_type": "TODO_CLIPTextEncode",
+        "inputs": {
+          "text": "{{negativePrompt}}"
+        },
+        "_meta": {
+          "title": "Negative prompt (placeholder)"
+        }
+      },
+      "TODO_STILL_SAMPLER_NODE": {
+        "class_type": "TODO_KSampler",
+        "inputs": {
+          "seed": "{{seed}}",
+          "aspect": "{{aspect}}"
+        },
+        "_meta": {
+          "title": "Still sampler (placeholder)"
+        }
+      },
+      "TODO_ANIMATE_STILL_INPUT_NODE": {
+        "class_type": "TODO_image_to_video_input",
+        "inputs": {
+          "image": [
+            "TODO_STILL_SAMPLER_NODE",
+            0
+          ],
+          "length_seconds": "{{length}}"
+        },
+        "_meta": {
+          "title": "Animate the still (placeholder)"
+        }
+      },
+      "TODO_ANIMATE_HOOK_TEXT_NODE": {
+        "class_type": "TODO_hook_text_overlay",
+        "inputs": {
+          "text": "{{hook}}"
+        },
+        "_meta": {
+          "title": "Hook text (placeholder)"
+        }
+      },
+      "TODO_ANIMATE_VOICEOVER_NODE": {
+        "class_type": "TODO_voiceover",
+        "inputs": {
+          "text": "{{voiceover}}"
+        },
+        "_meta": {
+          "title": "Voiceover line (placeholder)"
+        }
+      },
+      "TODO_ANIMATE_SAMPLER_NODE": {
+        "class_type": "TODO_video_sampler",
+        "inputs": {
+          "seed": "{{seed}}"
+        },
+        "_meta": {
+          "title": "Video sampler (placeholder)"
+        }
+      },
+      "TODO_ANIMATE_SAVE_VIDEO_NODE": {
+        "class_type": "TODO_SaveVideo",
+        "inputs": {
+          "filename_prefix": "reelwright/recipe-1"
+        },
+        "_meta": {
+          "title": "Save final mp4 (placeholder)"
+        }
+      }
+    }
+  }
+}

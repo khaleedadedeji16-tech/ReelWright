@@ -4,7 +4,10 @@ import { revalidatePath } from "next/cache";
 import { requireAccess, type Viewer } from "@/lib/auth/session";
 import { formText, isUuid } from "@/lib/content/validation";
 import type { Json } from "@/lib/database.types";
+import { RECIPE_1_PACK, recipe1ImportValues } from "@/lib/recipes/recipe-1";
+import { validateRecipePack } from "@/lib/recipes/recipe-pack";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { writeAdminAudit } from "./audit";
 import {
   isRecipeKind,
   isRecipeStatus,
@@ -196,4 +199,108 @@ export async function addRecipeTestResult(
   }
   revalidatePath("/admin/recipes");
   return { saved: "Test result saved." };
+}
+
+/**
+ * Import the Recipe 1 pack metadata (recipes/recipe-1, lib/recipes).
+ *
+ * Idempotent-ish: inserts recipe-1 v1, or refreshes its metadata if it
+ * already exists. It always lands as "testing" and inactive — importing
+ * can never make a recipe live. If recipe-1 v1 is already live/active,
+ * nothing is changed (no downgrade); a paused/retired recipe keeps its
+ * status. The pack is still a template (placeholder models/checksums/
+ * node ids), which the saved message says plainly.
+ */
+export async function importRecipe1Pack(
+  _previous: RecipeFormState,
+  _formData: FormData,
+): Promise<RecipeFormState> {
+  const viewer = await requireAdmin();
+  void _previous;
+  void _formData;
+
+  const validation = validateRecipePack(RECIPE_1_PACK);
+  if (!validation.ok) {
+    logAdminError("import recipe 1 pack validation", { message: validation.errors.join("; ") });
+    return { error: "The Recipe 1 pack in the code is not valid. Nothing was imported." };
+  }
+
+  const admin = createAdminClient();
+  const { data: existing, error: lookupError } = await admin
+    .from("workflow_templates")
+    .select("id, status, is_active")
+    .eq("recipe_key", RECIPE_1_PACK.recipeKey)
+    .eq("version", RECIPE_1_PACK.version)
+    .maybeSingle();
+  if (lookupError) {
+    logAdminError("import recipe 1 pack lookup", lookupError);
+    return { error: isMissingTable(lookupError) ? SETUP_NEEDED : SAVE_FAILED };
+  }
+
+  if (existing && (existing.status === "live" || existing.is_active)) {
+    await writeAdminAudit(admin, viewer, "recipe.import_pack_skipped_live", "workflow_templates", existing.id, {
+      recipeKey: RECIPE_1_PACK.recipeKey,
+      version: RECIPE_1_PACK.version,
+      status: existing.status,
+    });
+    return {
+      saved:
+        "Recipe 1 v1 is already live, so the import changed nothing. To change a live recipe, make a new version instead.",
+    };
+  }
+
+  const values = recipe1ImportValues();
+  const row = {
+    name: values.name,
+    kind: values.kind,
+    recipe_key: values.recipe_key,
+    version: values.version,
+    // A paused/retired recipe keeps the owner's status decision; the
+    // import only refreshes metadata and never switches anything on.
+    status:
+      existing && (existing.status === "paused" || existing.status === "retired")
+        ? existing.status
+        : values.status,
+    is_active: false,
+    min_helper_version: values.min_helper_version,
+    workflow: values.workflow as Json,
+    input_map: values.input_map as Json,
+    model_manifest: values.model_manifest as Json,
+  };
+
+  const result = existing
+    ? await admin
+        .from("workflow_templates")
+        .update(row)
+        .eq("id", existing.id)
+        .select("id, status")
+        .maybeSingle()
+    : await admin.from("workflow_templates").insert(row).select("id, status").single();
+  if (result.error || !result.data) {
+    logAdminError("import recipe 1 pack", result.error);
+    return { error: isMissingTable(result.error) ? SETUP_NEEDED : SAVE_FAILED };
+  }
+
+  await writeAdminAudit(
+    admin,
+    viewer,
+    existing ? "recipe.import_pack_update" : "recipe.import_pack_create",
+    "workflow_templates",
+    result.data.id,
+    {
+      recipeKey: RECIPE_1_PACK.recipeKey,
+      version: RECIPE_1_PACK.version,
+      status: result.data.status,
+      packReady: validation.ready,
+      readinessBlockers: validation.readinessBlockers.length,
+    },
+  );
+
+  revalidatePath("/admin");
+  revalidatePath("/admin/recipes");
+  return {
+    saved: validation.ready
+      ? `Recipe 1 pack ${existing ? "updated" : "imported"} as testing and off. Run the 20-video test, then set it live by hand when it passes.`
+      : `Recipe 1 pack ${existing ? "updated" : "imported"} as testing and off. It is still a template: real models, checksums and ComfyUI node ids must replace the placeholders, then it needs the 20-video test before it can go live.`,
+  };
 }

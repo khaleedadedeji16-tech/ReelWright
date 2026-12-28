@@ -4,6 +4,9 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAccess, type Viewer } from "@/lib/auth/session";
 import type { Enums } from "@/lib/database.types";
+import { accountUseError } from "@/lib/safety/server";
+import { loadEffectiveLimits } from "@/lib/money/loaders";
+import { checkLimit } from "@/lib/money/validation";
 import { createClient } from "@/lib/supabase/server";
 import {
   addDays,
@@ -47,6 +50,20 @@ async function viewerForRole(role: ContentRole): Promise<Viewer> {
   // only on the page that rendered the form. Admins may open each area,
   // but all rows below are still filtered to the admin's own user_id.
   return requireAccess(`/${role}`);
+}
+
+/**
+ * Blocked/closed accounts cannot create or edit content. Deletes stay
+ * allowed (cleanup), and Settings/Help stay open for an appeal. Fanvue
+ * story planning itself is allowed before the adult lock passes: only
+ * making videos and Fanvue-only posting are locked (jobs/engagement).
+ */
+async function accountGate(
+  supabase: Supabase,
+  viewer: Viewer,
+): Promise<ContentFormState | null> {
+  const error = await accountUseError(supabase, viewer);
+  return error ? { error } : null;
 }
 
 function idFromForm(formData: FormData, name = "id"): string {
@@ -258,6 +275,8 @@ export async function savePersona(
     look_description: optionalText(lookDescription),
   };
   const supabase = await createClient();
+  const gate = await accountGate(supabase, viewer);
+  if (gate) return gate;
   const query = id
     ? supabase.from("personas").update(values).eq("id", id).eq("user_id", viewer.id)
     : supabase.from("personas").insert({ ...values, user_id: viewer.id });
@@ -458,8 +477,29 @@ export async function createStoryPlan(
   }
 
   const supabase = await createClient();
+  const gate = await accountGate(supabase, viewer);
+  if (gate) return gate;
   const linkErrors = await validateStoryLinks(supabase, viewer, role, links);
   if (Object.keys(linkErrors).length > 0) return { fieldErrors: linkErrors };
+
+  // Plan limit: open story plans (draft/active/paused). Free defaults
+  // apply until a paid plan exists; missing money tables never block.
+  const { count: openPlans, error: countError } = await supabase
+    .from("story_plans")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", viewer.id)
+    .in("status", ["draft", "active", "paused"]);
+  if (countError) {
+    logActionError("count open story plans", countError);
+    return { error: isMissingStoryTableError(countError) ? SETUP_NEEDED : SAVE_FAILED };
+  }
+  const { limits } = await loadEffectiveLimits(viewer);
+  const limitCheck = checkLimit(limits, "storyPlans", openPlans ?? 0);
+  if (!limitCheck.allowed) {
+    return {
+      error: `${limitCheck.reason} Finish or delete an open story plan, or see Plans in the menu.`,
+    };
+  }
 
   const { data: plan, error: planError } = await supabase
     .from("story_plans")
@@ -537,6 +577,8 @@ export async function updateStoryPlan(
   }
 
   const supabase = await createClient();
+  const gate = await accountGate(supabase, viewer);
+  if (gate) return gate;
   const linkErrors = await validateStoryLinks(supabase, viewer, role, links);
   if (Object.keys(linkErrors).length > 0) return { fieldErrors: linkErrors };
 
@@ -654,6 +696,8 @@ export async function saveStoryDay(
   if (Object.keys(fieldErrors).length > 0) return { fieldErrors };
 
   const supabase = await createClient();
+  const gate = await accountGate(supabase, viewer);
+  if (gate) return gate;
   // Confirm the day belongs to this user's plan for this audience before
   // writing; the update below is owner-filtered as well.
   const { data: plan, error: planError } = await supabase

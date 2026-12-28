@@ -12,6 +12,7 @@ import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import {
   addRecipeTestResult,
+  importRecipe1Pack,
   saveRecipe,
   type RecipeFormState,
 } from "@/lib/admin/actions";
@@ -175,6 +176,24 @@ export function RecipeTestForm({
         onChange={(e) => set("notes")(e.target.value)} error={state.fieldErrors?.notes} />
       <Button type="submit" loading={pending} className="self-start">
         Save test result
+      </Button>
+    </form>
+  );
+}
+
+export function RecipePackImportForm() {
+  const { state, formAction, pending, handleSubmit } = useRecipeForm(importRecipe1Pack);
+  return (
+    <form action={formAction} onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
+      <Messages state={state} />
+      <p className="text-muted">
+        Adds or refreshes Recipe 1 (v1) from the pack in the code, as testing and off. It never
+        makes a recipe live, and it will not touch Recipe 1 if it is already live. The pack is
+        still a template until real models, checksums and ComfyUI node ids replace the
+        placeholders and the 20-video test passes.
+      </p>
+      <Button type="submit" loading={pending} className="self-start">
+        Import Recipe 1 pack
       </Button>
     </form>
   );

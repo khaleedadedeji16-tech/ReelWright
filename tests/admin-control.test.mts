@@ -34,6 +34,7 @@ test("admin nav covers every control-room section and marks the current page", (
     "/admin/help",
     "/admin/ideas",
     "/admin/recipes",
+    "/admin/money",
     "/admin/settings",
     "/admin/demo/author",
     "/admin/demo/creator",

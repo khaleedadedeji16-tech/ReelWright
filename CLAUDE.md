@@ -43,6 +43,15 @@ social posting yet), Help/Ideas pages, the hideable "Ask Reel" AI helper
 sections (users, jobs, power, safety, help, ideas, settings checks).
 Migrations 0009/0010 still must be run by the owner in the test project
 before these tables work there; pages show setup-needed cards until then.
+Step 5/9/10 foundations are also built locally: Recipe 1 pack
+(`recipes/recipe-1`, `lib/recipes`; template only, status testing/inactive
+until models/nodes are validated and 20 test videos pass), RunPod worker
+skeleton (`worker/`, Python stdlib, returns output filename reference
+only), PC Helper CLI skeleton (`helper/`, plain Node, dry-run mode),
+money/plans pages + admin Money + honest disabled checkout + webhook
+skeleton (`lib/money`, no provider, no card data), safety/Fanvue locks
+and account settings (`lib/safety`, `lib/account`, migration 0011).
+Owner must run migrations 0009, 0010, then 0011 in reelwright-test.
 
 ## Tech stack
 
@@ -90,11 +99,12 @@ app/
     creator/          creator dashboard, characters/, projects/, story-plans/, power/, posts/, results/, help/, ideas/
     fanvue/           Fanvue dashboard, personas/, story-plans/, power/, posts/, results/, help/, ideas/
   admin/              admin area
-    users/ jobs/ power/ safety/ help/ ideas/ settings/   control room
+    users/ jobs/ power/ safety/ help/ ideas/ settings/ money/   control room
     recipes/          locked recipe list/edit + test results
     demo/             demo dashboards (mock data)
   r/[code]/           public tracked-link redirect (records click, no IP)
   api/helper/         PC Helper API: pair, heartbeat, jobs/claim|complete|fail
+  api/billing/webhook payment webhook skeleton (verifies, applies nothing yet)
     styleguide/       the style guide page
 components/
   ui/                 small reusable pieces (buttons, cards)
@@ -109,6 +119,13 @@ lib/
   jobs/               story-day job queue action
   engagement/         tracked links, results, post planning (validation/loaders/actions)
   support/            Help tickets and ideas (validation/loaders/actions)
+  recipes/            Recipe 1 pack definition + pure pack validation
+  money/              plans, limits, checkout honesty, webhook verify
+  safety/             account status + Fanvue adult lock checks/actions
+  account/            settings page loaders/actions
+recipes/recipe-1/     Recipe 1 pack docs, JSON mirrors, 20-video checklist
+worker/               RunPod ComfyUI handler skeleton (Python stdlib)
+helper/               PC Helper CLI skeleton (plain Node, zero deps)
   ai-helper/          "Ask Reel" templates, optional provider, actions/loaders
   admin/              admin recipe + control-room validation, loaders, actions, audit
   supabase/           Supabase client helpers (browser, server, admin)
@@ -165,6 +182,11 @@ and in the Vercel project settings.
   `http://localhost:3000`. Never point a test database at the live
   site. The matching `/auth/callback` address must also be allowed in
   the Supabase dashboard (Authentication > URL Configuration).
+
+- `REELWRIGHT_BILLING_PROVIDER` / `REELWRIGHT_BILLING_API_KEY` /
+  `REELWRIGHT_BILLING_WEBHOOK_SECRET` — money step. No provider is
+  connected yet; checkout is disabled and the webhook refuses requests
+  without the secret. API key and webhook secret are server-only.
 
 When a later step needs a new variable, add it to `.env.example` with an
 empty value and list it here.
@@ -393,6 +415,38 @@ In `components/dashboard`:
   controls). Secret tables are never queried and endpoint IDs are masked.
   Admin actions write `admin_audit_log` rows without bodies/notes/secrets;
   an audit failure is logged and does not block the action.
+- Recipe 1 pack (`lib/recipes`, `recipes/recipe-1`): pure validation
+  separates structurally valid from ready; placeholder models/checksums/
+  node ids block readiness. Admin "Import Recipe 1 pack" seeds
+  `workflow_templates` as testing/inactive and never touches a live
+  recipe. It must not go live until real models/nodes are filled in and
+  the 20-video checklist passes. `worker/` (RunPod) and `helper/` (PC)
+  validate job payloads, call local ComfyUI only, never run shell code
+  from payloads, and return an output filename reference; file
+  upload/storage return and the server-side RunPod runner are later.
+- Money (`/{role}/plans`, `/admin/money`, `lib/money`): monthly plans,
+  no prices seeded, no card data, checkout honestly disabled until a
+  provider is chosen and an adapter built. Free defaults: 3 open story
+  plans, 20 Ask Reel questions/day, 3 connected accounts. Story-plan
+  creation and Ask Reel enforce effective limits (env daily cap stays a
+  hard ceiling); connected-account limit is displayed until connecting
+  accounts exists. Webhook verifies a generic HMAC signature and
+  applies nothing yet (202 accepted-not-applied). Admin plan edit,
+  grant-free-month and cancel-record actions are audit-logged.
+- Safety/account (`/{role}/settings`, `/admin/safety`, `lib/safety`,
+  `lib/account`, migration 0011): profiles gain account_status
+  (active/warned/blocked/closed) + warning/block/close/delete-request
+  fields; users read own status, only admin/server writes it.
+  Blocked/closed non-admins may open only Settings/Help (appeal);
+  server actions also gate making/posting/editing. Fanvue adult lock =
+  18+ declaration + id_check_status passed + persona approved; public
+  promo planning stays open, Fanvue-only jobs/posts/links stay locked.
+  Admin persona approval queue, ID status (status only, no documents),
+  warn/block/close/reactivate with audit. Settings: display name/time
+  zone, password reset link, log out everywhere, delete-account request
+  (help ticket + marker, nothing deleted yet), safety report form.
+  Onboarding shows the signed-in email with log-out/switch-account;
+  an admin with no role can open /admin.
 - Auth failures log safely server-side via `lib/auth/error-log.ts`
   (operation, code, status, redacted message) for Vercel runtime logs;
   user-facing anti-enumeration messages are unchanged. Never log email,
@@ -532,7 +586,9 @@ People
 - `profiles` — one row per user (same id as `auth.users`): display name,
   role, is_admin, time zone, plan, age_confirmed, age_confirmed_at,
   id_check_status. Only the ID check status is stored, never documents.
-  `age_confirmed` is a self-declaration, not an ID check.
+  `age_confirmed` is a self-declaration, not an ID check. Migration 0011
+  adds account_status (active/warned/blocked/closed), warning_count,
+  blocked_reason/at, closed_at, delete_requested_at — admin/server only.
 - `user_roles` — every role a user holds, with one `is_primary` row.
   Migration 0009 mirrors `profiles.role` into the primary row by trigger,
   so onboarding/access keep reading `profiles.role` today. Migration path
@@ -636,7 +692,8 @@ Help, AI helper, safety and admin
   chat does not reset usage.
 - `safety_reports` — flagged/reported content and the moderation
   decision. Reporters read their own reports; subjects do not. Decisions
-  are admin/server only.
+  are admin/server only. Migration 0011 adds story_plan_id/job_id context
+  links (must be the reporter's own work) and general reports.
 - `admin_audit_log` — admin control-room actions. Admins read it; only
   server code inserts; nobody updates or deletes through the API roles.
   Metadata must never contain secrets.

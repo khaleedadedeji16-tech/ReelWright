@@ -1,0 +1,17 @@
+{
+  "bin": {
+    "reelwright-helper": "src/cli.mjs"
+  },
+  "description": "ReelWright PC Helper: pairs this PC, claims locked-recipe jobs, runs them in local ComfyUI. No dependencies.",
+  "engines": {
+    "node": ">=20"
+  },
+  "name": "reelwright-helper",
+  "private": true,
+  "scripts": {
+    "dry-run": "node src/cli.mjs dry-run --mock-job examples/mock-job.json",
+    "start": "node src/cli.mjs help"
+  },
+  "type": "module",
+  "version": "0.1.0"
+}

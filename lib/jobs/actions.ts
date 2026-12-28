@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { requireAccess } from "@/lib/auth/session";
 import { formText, isUuid } from "@/lib/content/validation";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { accountUseError, loadFanvueAdultLock } from "@/lib/safety/server";
 import { createClient } from "@/lib/supabase/server";
 
 export type QueueJobState = {
@@ -14,8 +15,6 @@ export type QueueJobState = {
 
 const SETUP_NEEDED =
   "Video jobs are not finished in this database yet. The owner needs to run migrations 0009 and 0010 in the test Supabase project.";
-const FANVUE_LOCKED =
-  "Fanvue video making is locked until age check and persona approval both pass. Nothing was queued.";
 
 function logJobError(label: string, error: unknown) {
   const detail =
@@ -58,6 +57,10 @@ export async function queueStoryDayJob(
   const viewer = await requireAccess(`/${role}/story-plans/${storyPlanId}`);
   const supabase = await createClient();
 
+  // Blocked/closed accounts cannot queue work (admins never locked out).
+  const accountError = await accountUseError(supabase, viewer);
+  if (accountError) return { error: accountError };
+
   const { data: plan, error: planError } = await supabase
     .from("story_plans")
     .select(
@@ -91,26 +94,11 @@ export async function queueStoryDayJob(
   }
 
   // Fanvue lock: no generation at all until the 18+ declaration, the real
-  // age/ID check and persona approval have all passed.
+  // age/ID check and this story's persona approval have all passed.
+  // Planning the story words stays allowed; making the video does not.
   if (role === "fanvue") {
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("age_confirmed, id_check_status")
-      .eq("id", viewer.id)
-      .maybeSingle();
-    let personaApproved = false;
-    if (plan.persona_id) {
-      const { data: persona } = await supabase
-        .from("personas")
-        .select("id, approval_status")
-        .eq("id", plan.persona_id)
-        .eq("user_id", viewer.id)
-        .maybeSingle();
-      personaApproved = persona?.approval_status === "approved";
-    }
-    if (!profile?.age_confirmed || profile.id_check_status !== "passed" || !personaApproved) {
-      return { error: FANVUE_LOCKED };
-    }
+    const lock = await loadFanvueAdultLock(supabase, viewer.id, plan.persona_id);
+    if (!lock.ok) return { error: lock.message };
   }
 
   // Duplicate guard in app code; migration 0010 adds the database backstop.

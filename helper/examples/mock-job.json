@@ -1,0 +1,57 @@
+{
+  "job": {
+    "attemptCount": 1,
+    "id": "11111111-2222-4333-8444-555555555555",
+    "idempotencyKey": "mock-job",
+    "input": {
+      "aspect": "9:16",
+      "audience": "author",
+      "hook": "Wait for the light",
+      "length": 6,
+      "scenePrompt": "A lighthouse keeper opens a glowing book at dawn",
+      "seed": 42,
+      "voiceoverText": "Some doors only open once."
+    },
+    "kind": "video_shot",
+    "leaseExpiresAt": null,
+    "maxAttempts": 3,
+    "recipeVersion": 1,
+    "storyDayId": null,
+    "workflowSnapshot": {
+      "inputMap": {
+        "scene": {
+          "input": "text",
+          "nodeId": "6"
+        }
+      },
+      "kind": "video_shot",
+      "modelManifest": {
+        "manifestVersion": 1,
+        "models": []
+      },
+      "recipeKey": "recipe-1",
+      "recipeName": "Recipe 1 \u2014 Character story shot",
+      "recipeVersion": 1,
+      "workflow": {
+        "comfyui": {
+          "prompt": {
+            "6": {
+              "class_type": "CLIPTextEncode",
+              "inputs": {
+                "text": ""
+              }
+            },
+            "9": {
+              "class_type": "SaveVideo",
+              "inputs": {
+                "filename_prefix": "reelwright/recipe-1"
+              }
+            }
+          }
+        }
+      }
+    },
+    "workflowTemplateId": null
+  },
+  "ok": true
+}

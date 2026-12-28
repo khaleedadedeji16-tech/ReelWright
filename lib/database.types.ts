@@ -1337,6 +1337,12 @@ export type Database = {
           created_at: string;
           updated_at: string;
           age_confirmed_at: string | null;
+          account_status: Database["public"]["Enums"]["account_status"];
+          warning_count: number;
+          blocked_reason: string | null;
+          blocked_at: string | null;
+          closed_at: string | null;
+          delete_requested_at: string | null;
         };
         Insert: {
           id: string;
@@ -1350,6 +1356,12 @@ export type Database = {
           created_at?: string;
           updated_at?: string;
           age_confirmed_at?: string | null;
+          account_status?: Database["public"]["Enums"]["account_status"];
+          warning_count?: number;
+          blocked_reason?: string | null;
+          blocked_at?: string | null;
+          closed_at?: string | null;
+          delete_requested_at?: string | null;
         };
         Update: {
           id?: string;
@@ -1363,6 +1375,12 @@ export type Database = {
           created_at?: string;
           updated_at?: string;
           age_confirmed_at?: string | null;
+          account_status?: Database["public"]["Enums"]["account_status"];
+          warning_count?: number;
+          blocked_reason?: string | null;
+          blocked_at?: string | null;
+          closed_at?: string | null;
+          delete_requested_at?: string | null;
         };
         Relationships: [];
       };
@@ -1548,6 +1566,8 @@ export type Database = {
           persona_id: string | null;
           scheduled_post_id: string | null;
           post_target_id: string | null;
+          story_plan_id: string | null;
+          job_id: string | null;
           reason_code: string;
           details: string | null;
           status: Database["public"]["Enums"]["safety_report_status"];
@@ -1567,6 +1587,8 @@ export type Database = {
           persona_id?: string | null;
           scheduled_post_id?: string | null;
           post_target_id?: string | null;
+          story_plan_id?: string | null;
+          job_id?: string | null;
           reason_code: string;
           details?: string | null;
           status?: Database["public"]["Enums"]["safety_report_status"];
@@ -1586,6 +1608,8 @@ export type Database = {
           persona_id?: string | null;
           scheduled_post_id?: string | null;
           post_target_id?: string | null;
+          story_plan_id?: string | null;
+          job_id?: string | null;
           reason_code?: string;
           details?: string | null;
           status?: Database["public"]["Enums"]["safety_report_status"];
@@ -1630,6 +1654,20 @@ export type Database = {
             columns: ["scheduled_post_id"];
             isOneToOne: false;
             referencedRelation: "scheduled_posts";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "safety_reports_job_id_fkey";
+            columns: ["job_id"];
+            isOneToOne: false;
+            referencedRelation: "jobs";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "safety_reports_story_plan_id_fkey";
+            columns: ["story_plan_id"];
+            isOneToOne: false;
+            referencedRelation: "story_plans";
             referencedColumns: ["id"];
           },
         ];
@@ -2329,6 +2367,10 @@ export type Database = {
         Args: { target_id: string };
         Returns: boolean;
       };
+      owns_post_target: {
+        Args: { target_id: string };
+        Returns: boolean;
+      };
       owns_persona: {
         Args: { target_id: string };
         Returns: boolean;
@@ -2355,6 +2397,7 @@ export type Database = {
         Returns: boolean;
       };
     Enums: {
+      account_status: "active" | "warned" | "blocked" | "closed";
       ai_helper_message_role: "user" | "assistant" | "system";
       ai_helper_purpose: "prompt" | "story" | "caption" | "problem" | "other";
       approval_status: "pending" | "approved" | "rejected";

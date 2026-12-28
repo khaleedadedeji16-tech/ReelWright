@@ -1,6 +1,10 @@
 import { Suspense } from "react";
 import { AdminShell } from "@/components/dashboard/admin-shell";
-import { RecipeForm, RecipeTestForm } from "@/components/dashboard/recipe-forms";
+import {
+  RecipeForm,
+  RecipePackImportForm,
+  RecipeTestForm,
+} from "@/components/dashboard/recipe-forms";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { requireAccess } from "@/lib/auth/session";
@@ -55,6 +59,10 @@ async function RecipesContent() {
             </p>
           </Card>
         ) : null}
+
+        <Card title="Recipe 1 pack">
+          <RecipePackImportForm />
+        </Card>
 
         <Card title="Add a recipe">
           <RecipeForm

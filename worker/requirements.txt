@@ -1,0 +1,4 @@
+# The worker handler uses the Python standard library only.
+# When the real RunPod image is built (see Dockerfile TODOs), pin the
+# runpod package here, e.g. runpod==<exact version>, and install it in
+# the image build — never at job time.

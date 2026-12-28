@@ -6,6 +6,8 @@ import { requireAccess, type Viewer } from "@/lib/auth/session";
 import { getSiteOrigin } from "@/lib/auth/site-url";
 import { formText, isUuid, parseHashtags } from "@/lib/content/validation";
 import type { Tables } from "@/lib/database.types";
+import { accountUseError, loadFanvueAdultLock } from "@/lib/safety/server";
+import { fanvuePostNeedsAdultLock } from "@/lib/safety/validation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import {
@@ -297,6 +299,8 @@ export async function createTrackedLink(
   if (destinationError) return { fieldErrors: { destinationUrl: destinationError } };
 
   const supabase = await createClient();
+  const accountError = await accountUseError(supabase, viewer);
+  if (accountError) return { error: accountError };
   let plan: StoryPlan | null = null;
   let day: StoryDay | null = null;
   let post: ScheduledPost | null = null;
@@ -344,6 +348,11 @@ export async function createTrackedLink(
         error:
           "That post mixes public and Fanvue targets. Cancel the wrong side before giving it a tracked link.",
       };
+    }
+    // A Fanvue-only post needs the adult lock before it gets a live link.
+    if (targetPlatforms.includes("fanvue")) {
+      const lock = await loadFanvueAdultLock(supabase, viewer.id, plan?.persona_id);
+      if (!lock.ok) return { error: lock.message };
     }
   }
 
@@ -498,6 +507,8 @@ export async function disableTrackedLink(
   if (!id) return { error: NOT_FOUND };
 
   const supabase = await createClient();
+  const accountError = await accountUseError(supabase, viewer);
+  if (accountError) return { error: accountError };
   const found = await ownedTrackedLink(supabase, viewer, id);
   if (found.state) return found.state;
   if (!found.row) return { error: NOT_FOUND };
@@ -714,6 +725,8 @@ export async function createPost(
       : "standard";
 
   const supabase = await createClient();
+  const accountError = await accountUseError(supabase, viewer);
+  if (accountError) return { error: accountError };
   let day: StoryDay | null = null;
   let plan: StoryPlan | null = null;
   if (storyDayId) {
@@ -789,6 +802,14 @@ export async function createPost(
     !scheduled.ok
   ) {
     return { fieldErrors };
+  }
+
+  // Public promo planning is open to every Fanvue creator. A Fanvue-only
+  // post is adult work: 18+ declaration, passed age check and an approved
+  // persona must all be in place first.
+  if (fanvuePostNeedsAdultLock(role, parsedPlatforms.platforms, destinationKind)) {
+    const lock = await loadFanvueAdultLock(supabase, viewer.id, plan?.persona_id);
+    if (!lock.ok) return { fieldErrors: { destinationKind: lock.message } };
   }
 
   const { admin, state } = adminOrState();
@@ -982,10 +1003,25 @@ export async function markTargetPosted(
   }
 
   const supabase = await createClient();
+  const accountError = await accountUseError(supabase, viewer);
+  if (accountError) return { error: accountError };
   const found = await ownedTarget(supabase, viewer, targetId);
   if (found.state) return found.state;
   if (!found.row) return { error: NOT_FOUND };
   const target = found.row;
+
+  // Marking a Fanvue target posted is Fanvue-only work, so the adult
+  // lock applies here too, not only when the post was planned.
+  if (target.platform === "fanvue") {
+    let personaId: string | null = null;
+    const post = await ownedPost(supabase, viewer, target.scheduled_post_id);
+    if (post.row?.story_day_id) {
+      const foundDay = await ownedStoryDay(supabase, viewer, role, post.row.story_day_id);
+      personaId = foundDay.row?.plan.persona_id ?? null;
+    }
+    const lock = await loadFanvueAdultLock(supabase, viewer.id, personaId);
+    if (!lock.ok) return { error: lock.message };
+  }
 
   const { admin, state } = adminOrState();
   if (!admin) return state;

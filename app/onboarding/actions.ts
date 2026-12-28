@@ -3,7 +3,9 @@
 import { redirect } from "next/navigation";
 import { DASHBOARD_PATHS, isUserRole } from "@/lib/auth/roles";
 import { getViewer } from "@/lib/auth/session";
+import { loadAccountSafety } from "@/lib/safety/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { createClient } from "@/lib/supabase/server";
 
 export type OnboardingFormState = {
   error?: string;
@@ -38,6 +40,19 @@ export async function completeOnboarding(
   const viewer = await getViewer();
   if (!viewer) redirect("/login");
   if (viewer.role) redirect(DASHBOARD_PATHS[viewer.role]);
+
+  // A blocked or closed account cannot finish setup (admins never can be
+  // locked out this way). The onboarding page shows the status and a
+  // log-out button.
+  if (!viewer.isAdmin) {
+    const supabase = await createClient();
+    const safety = await loadAccountSafety(supabase, viewer.id);
+    if (safety.accountStatus === "blocked" || safety.accountStatus === "closed") {
+      return {
+        error: `This account is ${safety.accountStatus}, so setup is paused. Log out above, or contact the owner to appeal.`,
+      };
+    }
+  }
 
   // 2. Check what was sent.
   const rawName = formData.get("displayName");
