@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Card } from "@/components/ui/card";
+import { AiHelperPanel } from "./ai-helper-panel";
 import { AppShell } from "./app-shell";
 import { LogoutButton } from "./logout-button";
 import { roleLabel, roleNavLinks, type DashboardRole } from "./role-nav";
@@ -32,6 +33,7 @@ export function ContentShell({
       assistantLabel={null}
     >
       <div className="flex max-w-6xl flex-col gap-6">{children}</div>
+      <AiHelperPanel role={role} />
     </AppShell>
   );
 }
@@ -53,7 +55,7 @@ export function LoadFailedCard({ what }: { what: string }) {
     <Card title={`We could not load ${what}`}>
       <p className="text-muted">
         Something went wrong while loading. Please refresh the page. If it keeps happening,
-        contact the owner through Help when it opens.
+        contact the owner through Help.
       </p>
     </Card>
   );

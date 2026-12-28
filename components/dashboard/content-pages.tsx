@@ -22,6 +22,8 @@ import { formatHashtags } from "@/lib/content/validation";
 import { formatDashboardDate, humanizeStatus, statusTone } from "@/lib/dashboard/view-models";
 import { DeleteForm, StoryDayForm, StoryPlanEditForm, type StoryLinkOption } from "./content-forms";
 import { SetupNeededCard } from "./content-shell";
+import type { TrackedLinkView } from "@/lib/engagement/loaders";
+import { CreateTrackedLinkForm, DisableTrackedLinkForm } from "./engagement-forms";
 import { QueueJobForm } from "./job-forms";
 import type { DashboardRole } from "./role-nav";
 
@@ -348,6 +350,8 @@ export function StoryPlanDetail({
   plan,
   days,
   activeJobDayIds = [],
+  trackedLinks = [],
+  siteOrigin = "",
   books,
   characters,
   personas,
@@ -356,10 +360,17 @@ export function StoryPlanDetail({
   plan: StoryPlan;
   days: StoryDay[];
   activeJobDayIds?: string[];
+  trackedLinks?: TrackedLinkView[];
+  siteOrigin?: string;
   books: StoryLinkOption[];
   characters: StoryLinkOption[];
   personas: StoryLinkOption[];
 }) {
+  const linkByDayId = new Map(
+    trackedLinks
+      .filter((link) => link.storyDayId && link.status === "active")
+      .map((link) => [link.storyDayId as string, link]),
+  );
   return (
     <>
       <Card title="Story plan details">
@@ -393,7 +404,13 @@ export function StoryPlanDetail({
           characters={characters}
           personas={personas}
         />
-        <div className="mt-5 border-t pt-4">
+        <div className="mt-5 flex flex-wrap gap-2 border-t pt-4">
+          <Link href={`/${role}/posts`} className={buttonStyles({ variant: "secondary", size: "sm" })}>
+            Plan posts
+          </Link>
+          <Link href={`/${role}/results`} className={buttonStyles({ variant: "secondary", size: "sm" })}>
+            See results
+          </Link>
           <DeleteForm action={deleteStoryPlan} id={plan.id} role={role}
             label="Delete this story plan"
             confirmText={`Delete story plan “${plan.title}” and its day cards?`} />
@@ -449,6 +466,41 @@ export function StoryPlanDetail({
                 storyDayId={day.id}
                 alreadyActive={activeJobDayIds.includes(day.id)}
               />
+              <div className="mt-5 space-y-3 border-t pt-4">
+                <p className="font-medium">Tracked link and post</p>
+                {linkByDayId.get(day.id) ? (
+                  <>
+                    <p className="break-all text-muted">
+                      {siteOrigin}/r/{linkByDayId.get(day.id)?.code} ·{" "}
+                      {linkByDayId.get(day.id)?.clickCount} clicks ·{" "}
+                      {linkByDayId.get(day.id)?.conversionCount} conversions. Put this
+                      link in the post so ReelWright can count taps. No visitor IP
+                      address is stored.
+                    </p>
+                    <DisableTrackedLinkForm
+                      role={role}
+                      trackedLinkId={linkByDayId.get(day.id)?.id ?? ""}
+                    />
+                  </>
+                ) : (
+                  <CreateTrackedLinkForm
+                    role={role}
+                    initialStoryPlanId={plan.id}
+                    initialStoryDayId={day.id}
+                    initialDestinationUrl={plan.destination_url ?? ""}
+                  />
+                )}
+                <Link
+                  href={`/${role}/posts?storyDayId=${day.id}`}
+                  className={buttonStyles({ variant: "secondary", size: "sm" })}
+                >
+                  Plan post for Day {day.day_number}
+                </Link>
+                <p className="text-sm text-muted">
+                  ReelWright does not post directly yet. Plan the post, copy or
+                  download the caption pack, post by hand, then mark it posted.
+                </p>
+              </div>
             </Card>
           ))
         )}

@@ -436,7 +436,8 @@ export default async function StyleGuidePage() {
           <p className="text-muted">
             Role dashboards and admin demos share these display pieces. Real
             pages pass database data; demo pages pass mock data from
-            lib/demo-data.
+            lib/demo-data. Posts, Results, Help, Ideas and the admin control
+            room reuse the same cards, badges, forms and tables.
           </p>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             <DashboardStatCard stat={{ label: "Clicks", value: "1,284", detail: "From tracked links" }} />
@@ -491,8 +492,9 @@ export default async function StyleGuidePage() {
             <p>
               This whole page sits inside the app shell: the side menu with the
               site name, role badge, links, info card and theme switch; the page
-              heading with action buttons. The floating assistant button is
-              hidden on dashboards until the AI helper exists.
+              heading with action buttons. Real role dashboards also show the
+              hideable “Ask Reel” AI helper panel in the corner; admin and demo
+              pages do not.
             </p>
             <p className="mt-2 text-muted">
               Make the window narrow, or open this on a phone, to see the side

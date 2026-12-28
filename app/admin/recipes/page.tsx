@@ -1,6 +1,5 @@
 import { Suspense } from "react";
-import { AppShell } from "@/components/dashboard/app-shell";
-import { LogoutButton } from "@/components/dashboard/logout-button";
+import { AdminShell } from "@/components/dashboard/admin-shell";
 import { RecipeForm, RecipeTestForm } from "@/components/dashboard/recipe-forms";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
@@ -43,24 +42,11 @@ async function RecipesContent() {
   void viewer;
 
   return (
-    <AppShell
-      siteName="ReelWright"
-      roleLabel="Admin"
-      navLinks={[
-        { href: "/admin", label: "Admin home" },
-        { href: "/admin/recipes", label: "Recipes" },
-        { href: "/admin/demo/author", label: "Author demo" },
-        { href: "/admin/demo/creator", label: "Creator demo" },
-        { href: "/admin/demo/fanvue", label: "Fanvue demo" },
-        { href: "/admin/styleguide", label: "Style guide" },
-      ]}
+    <AdminShell
       activeHref="/admin/recipes"
       title="Recipes"
       subtitle="Locked ComfyUI recipes. Test 20 videos, then set one live. Users never see the boxes."
-      sidebarAccount={<LogoutButton />}
-      assistantLabel={null}
     >
-      <div className="flex max-w-6xl flex-col gap-6">
         {setupNeeded ? (
           <Card title="Recipe tables need one setup step">
             <p className="text-muted">
@@ -159,8 +145,7 @@ async function RecipesContent() {
             </ul>
           )}
         </Card>
-      </div>
-    </AppShell>
+    </AdminShell>
   );
 }
 

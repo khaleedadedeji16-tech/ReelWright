@@ -15,6 +15,8 @@ import {
   type PowerSummary,
   type RoleDashboardViewModel,
 } from "@/lib/dashboard/view-models";
+import { AdminShell } from "./admin-shell";
+import { AiHelperPanel } from "./ai-helper-panel";
 import { AppShell, type AppShellNavLink } from "./app-shell";
 import { LogoutButton } from "./logout-button";
 import { roleNavLinks } from "./role-nav";
@@ -387,7 +389,7 @@ export function RoleDashboard({ model }: { model: RoleDashboardViewModel }) {
               <DashboardList
                 items={model.promoItems ?? []}
                 emptyTitle="No public promo posts yet"
-                emptyDetail="Promo posts will appear here when posting is built."
+                emptyDetail="Plan a promo post on the Posts page, then copy or download it and post by hand."
               />
             </Card>
             <Card
@@ -400,7 +402,7 @@ export function RoleDashboard({ model }: { model: RoleDashboardViewModel }) {
               <DashboardList
                 items={model.fanvueItems ?? []}
                 emptyTitle="No Fanvue-only posts yet"
-                emptyDetail="Fanvue posts will appear here when posting is built and safety checks pass."
+                emptyDetail="Plan a Fanvue-only post on the Posts page. Adult work stays locked until safety checks pass."
               />
             </Card>
           </section>
@@ -429,37 +431,32 @@ export function RoleDashboard({ model }: { model: RoleDashboardViewModel }) {
           </Card>
         </section>
       </div>
+      {model.demo ? null : <AiHelperPanel role={model.role} pagePath={model.homeHref} />}
     </AppShell>
   );
 }
 
 export function AdminHomeDashboard({ model }: { model: AdminHomeViewModel }) {
   const links = [
+    { href: "/admin/users", title: "Users", detail: "Roles, plans, age and ID-check status. No secret keys." },
+    { href: "/admin/jobs", title: "Jobs", detail: "Waiting, making, done and failed video jobs with plain reasons." },
+    { href: "/admin/power", title: "Power health", detail: "User RunPod and PC Helper readiness, without showing keys." },
+    { href: "/admin/safety", title: "Safety", detail: "Flagged content, allow/block/warn decisions and notes." },
+    { href: "/admin/help", title: "Help", detail: "User problems and money messages. Reply from here." },
+    { href: "/admin/ideas", title: "Ideas", detail: "What users asked for, with votes. Mark planned or done." },
+    { href: "/admin/recipes", title: "Recipes", detail: "Locked ComfyUI recipes, 20-video tests, live version." },
+    { href: "/admin/settings", title: "Settings", detail: "Setup checks: database steps, keys set or missing, plans." },
     { href: "/admin/demo/author", title: "Author demo", detail: "Books, characters, story plans, clicks and sales." },
     { href: "/admin/demo/creator", title: "Creator demo", detail: "Series, posts, accounts, jobs, views and followers." },
     { href: "/admin/demo/fanvue", title: "Fanvue demo", detail: "Persona safety, separate promo and Fanvue-only posts." },
-    { href: "/admin/recipes", title: "Recipes", detail: "Locked ComfyUI recipes, 20-video tests, live version." },
     { href: "/admin/styleguide", title: "Style guide", detail: "Colours, components and dashboard pieces in light and dark mode." },
   ];
   return (
-    <AppShell
-      siteName="ReelWright"
-      roleLabel="Admin"
-      navLinks={[
-        { href: "/admin", label: "Admin home" },
-        { href: "/admin/recipes", label: "Recipes" },
-        { href: "/admin/demo/author", label: "Author demo" },
-        { href: "/admin/demo/creator", label: "Creator demo" },
-        { href: "/admin/demo/fanvue", label: "Fanvue demo" },
-        { href: "/admin/styleguide", label: "Style guide" },
-      ]}
+    <AdminShell
       activeHref="/admin"
       title={`Welcome, ${model.displayName}`}
       subtitle="Your private control room. Only admins can open this area."
-      sidebarAccount={<LogoutButton />}
-      assistantLabel={null}
     >
-      <div className="flex max-w-6xl flex-col gap-6">
         <section aria-label="Admin numbers" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {model.stats.map((stat) => (
             <DashboardStatCard key={stat.label} stat={stat} />
@@ -487,13 +484,13 @@ export function AdminHomeDashboard({ model }: { model: AdminHomeViewModel }) {
           ))}
         </section>
 
-        <Card title="Coming in the full control room">
+        <Card title="Money and launch controls">
           <p className="text-muted">
-            Users, jobs, power health, safety review, money, help messages and settings
-            will be added here as those parts are built. Secret keys are never shown in this room.
+            Payments, refunds and launch switches are not built yet, so there are no fake
+            buttons here. Settings shows honest setup checks. Secret keys are never shown
+            in this room.
           </p>
         </Card>
-      </div>
-    </AppShell>
+    </AdminShell>
   );
 }

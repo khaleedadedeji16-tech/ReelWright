@@ -397,7 +397,7 @@ function baseChecklist(
       label: "Plan your first post",
       detail: "Choose the app and time, or download and post by hand.",
       done: (common.upcomingPostCount ?? 0) > 0,
-      href: `/${role}#posts`,
+      href: `/${role}/posts`,
     },
   ];
 }
@@ -479,13 +479,13 @@ export async function loadAuthorDashboard(viewer: Viewer): Promise<RoleDashboard
     workEmptyTitle: "No story plan yet",
     workEmptyDetail: "Make a 14-day story plan for one of your books.",
     workItems: [...common.storyItems, ...common.projectItems].slice(0, 8),
-    postsTitle: "Posts coming soon",
+    postsTitle: "Planned posts",
     postsEmptyTitle: "No posts planned",
     postsEmptyDetail: "Planned posts will appear here with app and time.",
     postItems: common.posts,
     accountsTitle: "Linked accounts",
     accountsEmptyTitle: "No accounts linked",
-    accountsEmptyDetail: "Account linking arrives with posting. Download-and-post-by-hand will stay as a backup.",
+    accountsEmptyDetail: "Direct account linking is not open yet. Use the Posts page to copy or download a caption pack and post by hand.",
     accountItems: common.accounts,
     resultsTitle: "Results: clicks and sales",
     resultsDetail:
@@ -550,17 +550,17 @@ export async function loadCreatorDashboard(viewer: Viewer): Promise<RoleDashboar
     workEmptyTitle: "No active jobs",
     workEmptyDetail: "Video jobs waiting or making now will appear here.",
     workItems: common.jobs,
-    postsTitle: "Posts coming soon",
+    postsTitle: "Planned posts",
     postsEmptyTitle: "No posts planned",
     postsEmptyDetail: "Planned posts will appear here with app and time.",
     postItems: common.posts,
     accountsTitle: "Linked accounts",
     accountsEmptyTitle: "No accounts linked",
-    accountsEmptyDetail: "Link TikTok, Instagram, YouTube and more when account linking opens.",
+    accountsEmptyDetail: "Direct account linking is not open yet. Plan posts here, then copy/download and post by hand.",
     accountItems: common.accounts,
     resultsTitle: "Results: clicks, views and followers",
     resultsDetail:
-      "Tracked clicks show now. Views and new followers will sync from linked accounts in the results step.",
+      "Tracked clicks show now. Add new followers by hand on Results until account syncing opens.",
     bestPost: bestTrackedLinkItem(common.bestLink, "conversions"),
   };
 }
@@ -654,7 +654,7 @@ export async function loadFanvueDashboard(viewer: Viewer): Promise<RoleDashboard
     postItems: common.posts,
     accountsTitle: "Linked accounts",
     accountsEmptyTitle: "No accounts linked",
-    accountsEmptyDetail: "Link public promo accounts and Fanvue when account linking opens.",
+    accountsEmptyDetail: "Direct account linking is not open yet. Keep promo and Fanvue-only post plans separate, then post by hand.",
     accountItems: common.accounts,
     resultsTitle: "Results: clicks and new paid fans",
     resultsDetail:

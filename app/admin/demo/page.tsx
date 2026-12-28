@@ -1,6 +1,5 @@
 import Link from "next/link";
-import { AppShell } from "@/components/dashboard/app-shell";
-import { LogoutButton } from "@/components/dashboard/logout-button";
+import { AdminShell } from "@/components/dashboard/admin-shell";
 import { buttonStyles } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { requireAccess } from "@/lib/auth/session";
@@ -14,19 +13,10 @@ const demos = [
 export default async function Page() {
   await requireAccess("/admin");
   return (
-    <AppShell
-      siteName="ReelWright"
-      roleLabel="Admin"
-      navLinks={[
-        { href: "/admin", label: "Admin home" },
-        ...demos.map((demo) => ({ href: demo.href, label: demo.title })),
-        { href: "/admin/styleguide", label: "Style guide" },
-      ]}
-      activeHref="/admin/demo"
+    <AdminShell
+      activeHref="/admin/demo/author"
       title="Demo dashboards"
       subtitle="The same dashboard components real users see, filled with mock data."
-      sidebarAccount={<LogoutButton />}
-      assistantLabel={null}
     >
       <div className="grid max-w-5xl grid-cols-1 gap-4 md:grid-cols-3">
         {demos.map((demo) => (
@@ -39,6 +29,6 @@ export default async function Page() {
           </Card>
         ))}
       </div>
-    </AppShell>
+    </AdminShell>
   );
 }

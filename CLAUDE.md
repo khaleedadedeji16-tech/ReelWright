@@ -35,6 +35,14 @@ is also in progress locally; migrations 0009 and 0010 must be run by the
 owner in the test Supabase project before their new tables exist there.
 Connect-power pages, secret encryption, PC Helper pairing/API, story-day
 job queueing and an admin recipes skeleton are built locally on top.
+Step 7/8 foundations are also built locally: tracked links with a public
+`/r/[code]` redirect, Results pages with manual conversions, Posts pages
+with per-platform targets and copy/download caption packs (no direct
+social posting yet), Help/Ideas pages, the hideable "Ask Reel" AI helper
+(local templates by default, optional provider), and admin control-room
+sections (users, jobs, power, safety, help, ideas, settings checks).
+Migrations 0009/0010 still must be run by the owner in the test project
+before these tables work there; pages show setup-needed cards until then.
 
 ## Tech stack
 
@@ -78,12 +86,14 @@ app/
   auth/callback/      where email links and Google sign-in come back to
   onboarding/         the role picker, shown once after first login
   (dashboard)/
-    author/           author dashboard, books/, characters/, story-plans/, power/
-    creator/          creator dashboard, characters/, projects/, story-plans/, power/
-    fanvue/           Fanvue dashboard, personas/, story-plans/, power/
+    author/           author dashboard, books/, characters/, story-plans/, power/, posts/, results/, help/, ideas/
+    creator/          creator dashboard, characters/, projects/, story-plans/, power/, posts/, results/, help/, ideas/
+    fanvue/           Fanvue dashboard, personas/, story-plans/, power/, posts/, results/, help/, ideas/
   admin/              admin area
+    users/ jobs/ power/ safety/ help/ ideas/ settings/   control room
     recipes/          locked recipe list/edit + test results
     demo/             demo dashboards (mock data)
+  r/[code]/           public tracked-link redirect (records click, no IP)
   api/helper/         PC Helper API: pair, heartbeat, jobs/claim|complete|fail
     styleguide/       the style guide page
 components/
@@ -97,7 +107,10 @@ lib/
   secrets/            AES-256-GCM secret locking (core pure/tested, wrapper server-only)
   helper/             PC Helper pairing codes/tokens and API logic
   jobs/               story-day job queue action
-  admin/              admin recipe validation and actions
+  engagement/         tracked links, results, post planning (validation/loaders/actions)
+  support/            Help tickets and ideas (validation/loaders/actions)
+  ai-helper/          "Ask Reel" templates, optional provider, actions/loaders
+  admin/              admin recipe + control-room validation, loaders, actions, audit
   supabase/           Supabase client helpers (browser, server, admin)
   demo-data/          the ONLY place mock data may live
   database.types.ts   TypeScript types that match the database
@@ -344,6 +357,42 @@ In `components/dashboard`:
   (validated objects, no file upload yet), records `recipe_test_results`,
   sets live recipes active with approval/lock metadata, and writes an
   `admin_audit_log` row. Actions re-check admin after `requireAccess`.
+- Posts/Results (`/{role}/posts`, `/{role}/results`, `lib/engagement`):
+  post planning creates one `scheduled_posts` summary plus one
+  `post_targets` row per platform. ReelWright does **not** post directly
+  yet: users copy/download the caption pack, post by hand, then mark each
+  target posted with its live URL. Fanvue separation is enforced in
+  validation and UI: public promo targets never include Fanvue, and
+  Fanvue-only posts target Fanvue alone; author/creator cannot pick
+  Fanvue. Tracked links are server-created with random codes; the public
+  `/r/[code]` route records referrer host, coarse browser family, bot
+  flag and optional country — never an IP address — then redirects only
+  to the stored destination. Results show clicks/conversions/best post;
+  manual conversions (sales/followers/paid fans) are entered by the owner
+  of the link. Bot-flagged taps still count in the database counters.
+- Help/Ideas (`/{role}/help`, `/{role}/ideas`, `lib/support`): "I need
+  help" and "Money problem" create help tickets; "I have an idea" creates
+  an idea (never a ticket). Tickets can carry sanitized page path and
+  owned job/story/post context. Internal notes are admin-only. Ideas are
+  readable by signed-in users, with votes kept by trigger.
+- AI helper (`components/dashboard/ai-helper-panel.tsx`, `lib/ai-helper`):
+  hideable "Ask Reel" corner panel on real role dashboards/content pages
+  (not admin/demo). Local deterministic templates answer by default;
+  the optional provider is env-gated, guardrail refusals never reach it,
+  secret-like text is stripped, and any provider failure falls back to
+  local help. Daily usage is counted in `ai_helper_usage_daily` and
+  deleting a chat does not reset it. Reel never posts, spends money,
+  starts jobs, or sees keys. If migration 0009 is missing it still
+  answers locally and says the chat was not saved.
+- Admin control room (`/admin/users|jobs|power|safety|help|ideas|settings`
+  plus recipes/demos/styleguide, `lib/admin/control-*`,
+  `components/dashboard/admin-shell.tsx` + `admin-nav.ts`): bounded lists,
+  plain error labels, job retry/cancel, safety decisions, help replies
+  with internal notes, idea status, and honest read-only Settings setup
+  checks (env booleans only, migration probes, plan list; no fake
+  controls). Secret tables are never queried and endpoint IDs are masked.
+  Admin actions write `admin_audit_log` rows without bodies/notes/secrets;
+  an audit failure is logged and does not block the action.
 - Auth failures log safely server-side via `lib/auth/error-log.ts`
   (operation, code, status, redacted message) for Vercel runtime logs;
   user-facing anti-enumeration messages are unchanged. Never log email,
@@ -354,8 +403,8 @@ In `components/dashboard`:
   Log in/Sign up, hero promise, three audiences, six steps, features,
   bring-your-own-power, safety, FAQ, CTA, footer. Demo numbers are always
   labelled sample; no external images, no fake customer claims, and
-  not-yet-built features (direct posting, payments, AI helper, direct
-  Help, adult generation) are worded as in-build/planned/locked.
+  not-yet-built features (direct posting, payments, adult generation)
+  are worded as in-build/planned/locked.
 - Auth pages use a split-screen `AuthShell` (demo visual + benefits beside
   the form; form first on phones), show/hide password, sign-up strength
   guidance, loading labels, and error messages that take focus. Auth

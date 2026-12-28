@@ -11,9 +11,11 @@ export function roleNavLinks(role: DashboardRole): AppShellNavLink[] {
       { href: `${base}/books`, label: "Books" },
       { href: `${base}/characters`, label: "Characters" },
       { href: `${base}/story-plans`, label: "Story plans" },
-      { href: `${base}#posts`, label: "Posts" },
-      { href: `${base}#results`, label: "Results" },
+      { href: `${base}/posts`, label: "Posts" },
+      { href: `${base}/results`, label: "Results" },
       { href: `${base}/power`, label: "Connect power" },
+      { href: `${base}/help`, label: "Help" },
+      { href: `${base}/ideas`, label: "Ideas" },
     ];
   }
   if (role === "creator") {
@@ -22,18 +24,22 @@ export function roleNavLinks(role: DashboardRole): AppShellNavLink[] {
       { href: `${base}/characters`, label: "Characters" },
       { href: `${base}/story-plans`, label: "Series" },
       { href: `${base}/projects`, label: "Projects" },
-      { href: `${base}#posts`, label: "Posts" },
-      { href: `${base}#results`, label: "Results" },
+      { href: `${base}/posts`, label: "Posts" },
+      { href: `${base}/results`, label: "Results" },
       { href: `${base}/power`, label: "Connect power" },
+      { href: `${base}/help`, label: "Help" },
+      { href: `${base}/ideas`, label: "Ideas" },
     ];
   }
   return [
     { href: base, label: "Home" },
     { href: `${base}/personas`, label: "Persona" },
     { href: `${base}/story-plans`, label: "Story plans" },
-    { href: `${base}#posts`, label: "Posts" },
-    { href: `${base}#results`, label: "Results" },
+    { href: `${base}/posts`, label: "Posts" },
+    { href: `${base}/results`, label: "Results" },
     { href: `${base}/power`, label: "Connect power" },
+    { href: `${base}/help`, label: "Help" },
+    { href: `${base}/ideas`, label: "Ideas" },
   ];
 }
 
