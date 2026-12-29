@@ -70,6 +70,68 @@ export const FREE_PLAN_LIMITS: PlanLimits = {
 
 export const FREE_PLAN_NAME = "Free";
 
+/**
+ * The owner's chosen plan catalog (2026-12-29). Migration
+ * 0012_seed_subscription_plans.sql seeds exactly these rows into
+ * subscription_plans; keep the two in step. Prices never include GPU
+ * time: users pay for their own RunPod or use their own PC. No payment
+ * provider is connected yet, so showing a price never opens checkout.
+ */
+export type PlanCatalogEntry = {
+  code: string;
+  name: string;
+  description: string;
+  billingInterval: BillingInterval;
+  priceCents: number;
+  currency: string;
+  trialDays: number;
+  limits: PlanLimits;
+  isActive: boolean;
+  sortOrder: number;
+};
+
+export const PLAN_CATALOG: PlanCatalogEntry[] = [
+  {
+    code: "free",
+    name: "Free",
+    description:
+      "Start your first linked story. You use your own RunPod or PC for videos.",
+    billingInterval: "month",
+    priceCents: 0,
+    currency: "USD",
+    trialDays: 0,
+    limits: { storyPlans: 3, aiHelperDaily: 20, connectedAccounts: 3 },
+    isActive: true,
+    sortOrder: 10,
+  },
+  {
+    code: "starter",
+    name: "Starter",
+    description:
+      "For a steady story every week. You use your own RunPod or PC for videos.",
+    billingInterval: "month",
+    priceCents: 1900,
+    currency: "USD",
+    trialDays: 0,
+    limits: { storyPlans: 10, aiHelperDaily: 100, connectedAccounts: 6 },
+    isActive: true,
+    sortOrder: 20,
+  },
+  {
+    code: "pro",
+    name: "Pro",
+    description:
+      "For daily stories across accounts. You use your own RunPod or PC for videos.",
+    billingInterval: "month",
+    priceCents: 3900,
+    currency: "USD",
+    trialDays: 0,
+    limits: { storyPlans: null, aiHelperDaily: 300, connectedAccounts: 12 },
+    isActive: true,
+    sortOrder: 30,
+  },
+];
+
 /** A subscription_plans row, as the pages need it. */
 export type PlanView = {
   id: string;

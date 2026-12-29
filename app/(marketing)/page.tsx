@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { buttonStyles } from "@/components/ui/button";
 import { Logo } from "@/components/ui/logo";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
+import { formatPlanPrice, PLAN_CATALOG } from "@/lib/money/validation";
 
 export const metadata: Metadata = {
   title: "ReelWright — One character. A 14-day story. Real results.",
@@ -17,6 +18,7 @@ const navLinks = [
   { href: "#how-it-works", label: "How it works" },
   { href: "#who", label: "Who it is for" },
   { href: "#features", label: "Features" },
+  { href: "#pricing", label: "Pricing" },
   { href: "#safety", label: "Safety" },
   { href: "#faq", label: "FAQ" },
 ];
@@ -118,7 +120,7 @@ const faqs = [
   },
   {
     q: "What does it cost?",
-    a: "Monthly plans are planned — story plans per month, helper chats per day, linked accounts — while your RunPod or PC cost stays yours. Payments are not switched on yet, so there is nothing to pay today.",
+    a: "Free is $0, Starter is $19 per month, and Pro is $39 per month. Your RunPod or PC cost stays yours, because videos run on your own power. Payments are not switched on yet, so there is nothing to pay today.",
   },
   {
     q: "I am not technical. Can I use this?",
@@ -323,6 +325,53 @@ export default function HomePage() {
               </div>
             </div>
           </Reveal>
+        </section>
+
+        <section id="pricing" className="mx-auto w-full max-w-6xl scroll-mt-24 px-4 py-16 sm:px-6">
+          <SectionHeading
+            eyebrow="Pricing"
+            title="Clear monthly prices. Your power stays yours."
+            body="ReelWright charges for story plans, recipes, posting tools, results and Ask Reel. Videos run on your own RunPod account or your own PC, so plan prices never include graphics-card time. Payments are not switched on yet, so there is nothing to pay today."
+          />
+          <div className="mt-10 grid gap-5 md:grid-cols-3">
+            {PLAN_CATALOG.map((plan, index) => (
+              <Reveal key={plan.code} delayMs={index * 120}>
+                <article className="rw-lift flex h-full flex-col rounded-card border bg-surface p-6">
+                  <Badge variant={plan.code === "starter" ? "info" : "neutral"}>
+                    {plan.name}
+                  </Badge>
+                  <p className="mt-4 font-heading text-3xl font-semibold">
+                    {formatPlanPrice(plan)}
+                  </p>
+                  <p className="mt-2 flex-1 text-muted">{plan.description}</p>
+                  <ul className="mt-5 flex flex-col gap-2">
+                    {[
+                      plan.limits.storyPlans === null
+                        ? "Unlimited open story plans"
+                        : `${plan.limits.storyPlans} open story plans`,
+                      `${plan.limits.aiHelperDaily} Ask Reel questions per day`,
+                      `${plan.limits.connectedAccounts} linked accounts`,
+                      "Your own RunPod or PC",
+                    ].map((item) => (
+                      <li key={item} className="flex items-center gap-2.5">
+                        <span aria-hidden="true" className="size-2 shrink-0 rounded-pill bg-accent" />
+                        {item}
+                      </li>
+                    ))}
+                  </ul>
+                  <Link
+                    href="/signup"
+                    className={buttonStyles({
+                      variant: plan.code === "starter" ? "primary" : "secondary",
+                      className: "mt-6 w-full",
+                    })}
+                  >
+                    {plan.priceCents === 0 ? "Sign up free" : "Sign up — payment not open yet"}
+                  </Link>
+                </article>
+              </Reveal>
+            ))}
+          </div>
         </section>
 
         <section id="safety" className="scroll-mt-24 border-y bg-surface">

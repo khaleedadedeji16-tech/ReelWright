@@ -51,7 +51,9 @@ only), PC Helper CLI skeleton (`helper/`, plain Node, dry-run mode),
 money/plans pages + admin Money + honest disabled checkout + webhook
 skeleton (`lib/money`, no provider, no card data), safety/Fanvue locks
 and account settings (`lib/safety`, `lib/account`, migration 0011).
-Owner must run migrations 0009, 0010, then 0011 in reelwright-test.
+Owner must run migrations 0009, 0010, 0011, then 0012 (chosen plan
+prices: Free $0, Starter $19/month, Pro $39/month) in reelwright-test,
+then `supabase/verify.sql`.
 
 ## Tech stack
 
@@ -424,10 +426,15 @@ In `components/dashboard`:
   validate job payloads, call local ComfyUI only, never run shell code
   from payloads, and return an output filename reference; file
   upload/storage return and the server-side RunPod runner are later.
-- Money (`/{role}/plans`, `/admin/money`, `lib/money`): monthly plans,
-  no prices seeded, no card data, checkout honestly disabled until a
-  provider is chosen and an adapter built. Free defaults: 3 open story
-  plans, 20 Ask Reel questions/day, 3 connected accounts. Story-plan
+- Money (`/{role}/plans`, `/admin/money`, `lib/money`): monthly plans
+  chosen by the owner on 2026-12-29 and seeded idempotently by
+  migration 0012 (`PLAN_CATALOG` in `lib/money/validation.ts` is the
+  code mirror; keep them in step): Free $0 (3 open story plans, 20 Ask
+  Reel questions/day, 3 connected accounts), Starter $19/month (10,
+  100, 6), Pro $39/month (unlimited story plans, 300, 12). Users pay
+  for their own RunPod or use their own PC; prices never include GPU
+  time. No provider price ids, no card data, checkout honestly
+  disabled until a provider is chosen and an adapter built. Story-plan
   creation and Ask Reel enforce effective limits (env daily cap stays a
   hard ceiling); connected-account limit is displayed until connecting
   accounts exists. Webhook verifies a generic HMAC signature and

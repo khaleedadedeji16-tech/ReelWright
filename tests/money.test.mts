@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
   addOneMonth,
@@ -14,6 +15,7 @@ import {
   usageRows,
   validatePlanForm,
   FREE_PLAN_LIMITS,
+  PLAN_CATALOG,
   type PlanFormInput,
   type PlanView,
   type SubscriptionView,
@@ -72,6 +74,45 @@ test("free defaults do not suddenly block existing users", () => {
   assert.equal(effective.planName, "Free");
   assert.equal(effective.isFree, true);
   assert.deepEqual(effective.limits, FREE_PLAN_LIMITS);
+});
+
+test("chosen plan catalog matches the seed migration", () => {
+  assert.deepEqual(
+    PLAN_CATALOG.map((entry) => [
+      entry.code,
+      entry.name,
+      entry.priceCents,
+      entry.currency,
+      entry.billingInterval,
+      entry.limits,
+      entry.sortOrder,
+    ]),
+    [
+      ["free", "Free", 0, "USD", "month", { storyPlans: 3, aiHelperDaily: 20, connectedAccounts: 3 }, 10],
+      ["starter", "Starter", 1900, "USD", "month", { storyPlans: 10, aiHelperDaily: 100, connectedAccounts: 6 }, 20],
+      ["pro", "Pro", 3900, "USD", "month", { storyPlans: null, aiHelperDaily: 300, connectedAccounts: 12 }, 30],
+    ],
+  );
+  assert.deepEqual(PLAN_CATALOG[0].limits, FREE_PLAN_LIMITS);
+  assert.equal(formatPlanPrice(PLAN_CATALOG[1]), "$19.00 per month");
+  assert.equal(formatPlanPrice(PLAN_CATALOG[2]), "$39.00 per month");
+
+  const sql = readFileSync(
+    new URL("../supabase/migrations/0012_seed_subscription_plans.sql", import.meta.url),
+    "utf8",
+  );
+  for (const needle of [
+    "'free'",
+    "'starter'",
+    "'pro'",
+    "1900",
+    "3900",
+    "on conflict (code) do update",
+  ]) {
+    assert.ok(sql.includes(needle), `migration 0012 should contain ${needle}`);
+  }
+  // No provider ids are seeded; checkout stays setup-needed.
+  assert.ok(!/provider_price_id\s*=\s*excluded/.test(sql));
 });
 
 test("limit checks report allowed, remaining and plain reasons", () => {
