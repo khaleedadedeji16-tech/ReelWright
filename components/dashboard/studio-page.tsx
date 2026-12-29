@@ -7,13 +7,17 @@ import type { Viewer } from "@/lib/auth/session";
 import { formatDashboardDate } from "@/lib/dashboard/view-models";
 import {
   GENERATION_MODES,
+  PRESET_VOICES,
   generationModeInfo,
   generationStyleLabel,
   planGenerationLines,
+  presetVoice,
+  voicePlanLine,
   type GenerationRole,
 } from "@/lib/generation/catalog";
 import { loadStudioData } from "@/lib/generation/loaders";
 import { ContentShell, LoadFailedCard } from "./content-shell";
+import { SafetyReportForm } from "./safety-report-form";
 import { DeleteVoiceForm, GenerationForm, VoiceForm } from "./studio-forms";
 
 const ROLE_COPY: Record<GenerationRole, { title: string; subtitle: string }> = {
@@ -52,8 +56,8 @@ export async function StudioPage({ role, viewer }: { role: GenerationRole; viewe
       {data.setupNeeded ? (
         <Card title="Studio needs one setup step">
           <p className="text-muted">
-            Studio tables are not in this database yet. The owner needs to run migration 0013
-            in the test Supabase project, then refresh. You can still read your plan limits
+            Studio tables are not in this database yet. The owner needs to run migrations 0013
+            and 0014 in the test Supabase project, then refresh. You can still read your plan limits
             below; saving requests and voices will work after that setup.
           </p>
         </Card>
@@ -108,39 +112,104 @@ export async function StudioPage({ role, viewer }: { role: GenerationRole; viewe
         />
       </Card>
 
-      <Card title="Your voices">
+      <Card title="Voices">
         <p className="mb-4 text-muted">
-          Design a new voice, or save a cloned voice only when it is your own voice or you have
-          written permission. Sample upload/storage and the voice workflow are still being
-          connected, so saved voices are honestly marked “waiting for sample”, not ready.
+          Three choices: ready voices on every plan, a designed voice, or your
+          own cloned voice with permission. {voicePlanLine(data.planCode)}{" "}
+          Sample upload/storage and the voice workflow are still being
+          connected, so saved voices are honestly marked “waiting for
+          sample”, not ready. No audio is stored in the database.
+        </p>
+
+        <h3 className="font-heading text-base font-semibold">
+          Ready voices (every plan)
+        </h3>
+        <ul className="mb-6 mt-3 grid gap-3 sm:grid-cols-2">
+          {PRESET_VOICES.map((voice) => (
+            <li key={voice.code} className="rounded-card border p-4">
+              <p className="font-medium">{voice.label}</p>
+              <p className="mt-1 text-sm text-muted">{voice.description}</p>
+              <p className="mt-1 text-sm text-muted">
+                {voice.presentation} · {voice.tone}
+              </p>
+            </li>
+          ))}
+        </ul>
+        <p className="mb-6 text-sm text-muted">
+          Choose a ready voice in the generation form above. The actual voice
+          sounds still need the tested voice workflow before they can speak
+          in a finished video.
+        </p>
+
+        <h3 className="font-heading text-base font-semibold">Your saved voices</h3>
+        <p className="mb-4 mt-1 text-sm text-muted">
+          {data.entitlement.maxClonedVoices === 0
+            ? "Free includes ready voices only."
+            : `Cloned voices used: ${data.voices.filter((voice) => voice.kind === "cloned").length} of ${data.entitlement.maxClonedVoices} on ${data.planName}.`}{" "}
+          You can delete a saved voice at any time. Deleting clears its sample
+          details and stops it being chosen for new videos.
         </p>
         {data.voices.length === 0 ? (
           <EmptyState
             title="No saved voices yet"
-            description="Add a designed voice for narration, or save your own cloned voice with its permission statement."
+            description={
+              data.entitlement.maxClonedVoices === 0
+                ? "Use a ready voice above. Designed and cloned voices start on Starter."
+                : "Design a voice for narration, or save your own cloned voice with its permission statement."
+            }
           />
         ) : (
           <ul className="mb-6 flex flex-col gap-3">
             {data.voices.map((voice) => (
-              <li
-                key={voice.id}
-                className="flex flex-wrap items-start justify-between gap-3 rounded-card border p-4"
-              >
-                <div>
-                  <p className="font-medium">{voice.name}</p>
-                  <p className="text-sm text-muted">
-                    {voice.kind} · {statusLabel(voice.status)}
-                    {voice.language ? ` · ${voice.language}` : ""}
-                    {voice.consent_attested_at ? " · permission saved" : ""}
-                  </p>
-                  {voice.description ? <p className="mt-1 text-sm text-muted">{voice.description}</p> : null}
+              <li key={voice.id} className="rounded-card border p-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <p className="font-medium">{voice.name}</p>
+                    <p className="text-sm text-muted">
+                      {voice.kind} ·{" "}
+                      {voice.status === "disabled"
+                        ? "blocked"
+                        : statusLabel(voice.status)}
+                      {voice.language ? ` · ${voice.language}` : ""}
+                      {voice.consent_attested_at ? " · permission saved" : ""}
+                    </p>
+                    {voice.description ? (
+                      <p className="mt-1 text-sm text-muted">{voice.description}</p>
+                    ) : null}
+                    {voice.status === "disabled" ? (
+                      <p className="mt-1 text-sm text-danger-text">
+                        This voice is blocked and cannot be used.
+                        {voice.blocked_reason ? ` Reason: ${voice.blocked_reason}` : ""}{" "}
+                        Contact the owner through Help if you think this is wrong.
+                      </p>
+                    ) : null}
+                  </div>
+                  <DeleteVoiceForm role={role} voice={voice} />
                 </div>
-                <DeleteVoiceForm role={role} voice={voice} />
+                <details className="mt-3">
+                  <summary className="min-h-11 cursor-pointer py-2 text-sm font-medium text-accent">
+                    Report this voice
+                  </summary>
+                  <p className="mb-3 text-sm text-muted">
+                    Use this if this voice should not be here — for example, it
+                    is not your voice or permission was not given. The owner
+                    can block the voice.
+                  </p>
+                  <SafetyReportForm
+                    role={role}
+                    context={{ voiceId: voice.id }}
+                    defaultCategory="voice_without_permission"
+                  />
+                </details>
               </li>
             ))}
           </ul>
         )}
-        <VoiceForm role={role} />
+        <VoiceForm
+          role={role}
+          entitlement={data.entitlement}
+          clonedCount={data.voices.filter((voice) => voice.kind === "cloned").length}
+        />
       </Card>
 
       <Card title="Recent Studio requests">
@@ -164,6 +233,14 @@ export async function StudioPage({ role, viewer }: { role: GenerationRole; viewe
                     <Badge variant="neutral">{generationStyleLabel(request.style)}</Badge>
                     {request.duration_seconds ? (
                       <Badge variant="neutral">{request.duration_seconds} seconds</Badge>
+                    ) : null}
+                    {request.voice_mode !== "none" ? (
+                      <Badge variant="neutral">
+                        Voice: {request.voice_mode}
+                        {request.voice_preset_code
+                          ? ` · ${presetVoice(request.voice_preset_code)?.label ?? request.voice_preset_code}`
+                          : ""}
+                      </Badge>
                     ) : null}
                     {request.destination === "fanvue_only" ? (
                       <Badge variant="warning">Fanvue only</Badge>

@@ -27,9 +27,10 @@
 - **More than one character** can be in a picture or video. The cast list is
   capped at **6 characters** per job (more than that gets muddled and slow;
   the cap can be raised later only after tests prove it works).
-- **Voice**: preset voices, a designed voice (describe the voice you want),
-  and a cloned voice (copy of a real voice) — cloning only with clear consent
-  from the person whose voice it is. See "Voice" below.
+- **Voice**: ready voices on every plan; designed voices and up to 2 cloned
+  voices on Starter, up to 10 cloned on Pro — cloning only the user's own
+  voice or one with clear written permission. See "Voice" below and
+  `VOICE-PLAN.md`.
 - Every job runs a **locked recipe**: the user fills simple blanks (words,
   choices, reference files). Users never see or edit the node graph, and a
   job payload never carries code, shell commands or download links.
@@ -56,7 +57,7 @@ Shared blanks (all modes, unless noted):
 | `maxDurationSeconds` | number | The plan cap ReelWright sends with the job (10 / 60 / 180, or 0 = mode not allowed on this plan). Worker and Helper refuse any job longer than this. |
 | `seed` | number | Whole number 0–2,147,483,647. Same seed + same blanks + same power = same take. |
 | `cast` | JSON text | Up to 6 characters: `[{name, role, description?, referenceFileId? / characterId? / personaId?}]`. Sent as one JSON string blank, plus `castCount`. Ids are ReelWright file/character ids, never web addresses or file paths. |
-| `voice` | JSON text | `{mode, voiceId?, text?, language?, description?, consentConfirmed?}` — see Voice. Also sent as simple blanks `voiceMode`, `voiceId`, `voiceText`, `voiceLanguage`. |
+| `voice` | JSON text | `{mode, voiceId?, presetCode?, design?, voiceName?, text?, language?, description?, consentConfirmed?}` — see Voice and `VOICE-PLAN.md`. Also sent as simple blanks `voiceMode`, `voiceId`, `voicePresetCode`, `voiceDesign`, `voiceText`, `voiceLanguage`. |
 | `scenePlan` | JSON text | Long videos only: up to 36 short chunks, each 15 seconds or less, adding up to about the full duration. See `LONG-VIDEO.md`. Also sent as `sceneCount`. |
 | `referenceFileId` / `sourceFileId` | id | The starting picture (`image_to_image`, `image_to_video`) or starting video (`video_to_video`), as a ReelWright file id. How the file reaches ComfyUI (upload into its input folder) is a later build step; the workflow must say which node loads it. |
 
@@ -193,43 +194,56 @@ refuses it before queueing). Starter up to 60s, Pro up to 180s, in chunks of
 
 ## 6. Voice (`voice` blank, used by the video modes)
 
-Three kinds, chosen by `voice.mode`:
+Full plan: `VOICE-PLAN.md`. Three kinds, chosen by `voice.mode`:
 
-| Mode | What it means | Blanks |
-| --- | --- | --- |
-| `none` | No spoken voice (music/silence only, or original sound for video-to-video). | — |
-| `preset` | A ready-made voice from a fixed list ReelWright offers. | `voiceId` (from the list), `text`, `language` |
-| `designed` | A new voice made from a description ("warm older storyteller, slow"). | `description`, `text`, `language`; ReelWright saves the result as a voice the user can reuse (`voiceId` afterwards). |
-| `cloned` | A copy of a real voice, from a sample that person gave. | `voiceId` (the saved clone), `text`, `language`, `consentConfirmed: true` |
+| Mode | What it means | Plans | Blanks |
+| --- | --- | --- | --- |
+| `none` | No spoken voice (music/silence only, or original sound for video-to-video). | All | — |
+| `preset` | A ready voice from the fixed ReelWright list (calm narrator, warm storyteller, young woman, deep man, book trailer, faceless animation, cartoon character, energetic creator). | All | `presetCode` (catalog code), `text`, `language` |
+| `designed` | A new adult voice from choices: presentation, age feel (adult only), tone/emotion, speed, strength, accent, language. | Starter, Pro | `voiceId`, `design` object, `description`, `text`, `language` |
+| `cloned` | A copy of the user's own voice, or a voice with clear written permission, from a consented sample. | Starter (max 2), Pro (max 10) | `voiceId`, `text`, `language`, `consentConfirmed: true` |
 
+- **Engine first test:** Chatterbox (MIT/commercial). Do not build on
+  F5-TTS main weights (non-commercial). Narration + captions first;
+  lip-sync is phase 2.
 - **Inputs:** `voice.text` is the exact words to speak (up to 4,000
-  characters — enough for a 3-minute video). `voice.language` is a short code
-  like `en`, `en-GB`, `es`. The friend states which languages really work;
-  ReelWright only offers those.
-- **Outputs:** speech audio, either mixed into the video file or as a
-  separate audio file with timings per sentence if the workflow can give
-  them (timings help captions — see `LONG-VIDEO.md`).
+  characters — enough for a 3-minute video). `voice.language` is a short
+  code like `en`, `en-GB`, `es`. The friend states which languages really
+  work; ReelWright only offers those. Worker/helper refuse unknown preset
+  codes and designed fields outside the allowed adult-only choices.
+- **Sample:** best 30–60 seconds clean speech, minimum 10 seconds, quiet
+  room, one person, no music, WAV/MP3 under 25 MB, reading paragraph
+  provided in Studio. Private upload/storage is not connected yet; saved
+  voices stay `pending_sample` and no audio is stored in the database.
+- **Outputs:** speech audio per scene, either mixed into the video file or
+  as a separate audio file with timings per sentence if the workflow can
+  give them (timings help captions — see `LONG-VIDEO.md`).
 - **Consent foundation (non-negotiable):**
-  - A clone is made only from a sample the voice owner gave for this purpose,
-    with a clear recorded yes ("I agree ReelWright may copy my voice for my
-    videos"). ReelWright stores who consented, when, and for what; the job
-    carries `consentConfirmed: true`, and the worker/Helper **refuse a cloned
-    voice job without it**.
-  - No cloning famous people, other users, or anyone who has not consented.
-  - The user can delete a cloned/designed voice; deleting stops new jobs
-    using it.
-  - Where the law or a platform asks for it, videos with a cloned voice are
-    labelled as AI voice. ReelWright handles the label; the workflow just
-    makes the audio.
+  - A clone is made only from a sample the voice owner gave for this
+    purpose, with the saved permission statement (`voice-consent-v2`):
+    own voice or clear written permission, account can be blocked for
+    unpermitted cloning, no celebrity/famous/child/online-found voices.
+    The job carries `consentConfirmed: true`, and the worker/Helper
+    **refuse a cloned voice job without it**.
+  - Fanvue cloning also needs the Fanvue lock (18+ declaration, ID check
+    passed, persona approved).
+  - Users can report a voice and the owner can block it; a blocked voice
+    cannot be chosen for new generation.
+  - The user can delete a cloned/designed voice at any time; deleting
+    clears sample details and, once storage exists, removes the stored
+    sample object.
+  - Where the law or a platform asks for it, videos with a cloned voice
+    are labelled as AI voice. ReelWright handles the label; the workflow
+    just makes the audio.
 - **Safety:** voice text is checked like any prompt. A cloned voice must
-  never be used to pretend to be someone in calls, messages or money requests
-  — ReelWright is for the user's own videos only.
-- **Test criteria:** every preset voice speaks a 10-second and a 60-second
-  script clearly; designed voices from at least 5 descriptions; a cloned
-  voice from a consented sample compared side by side with the original;
-  lip movement checked when a character is on screen (honest score, not
-  "perfect"); each claimed language tried; time to make 60 seconds of speech
-  recorded.
+  never be used to pretend to be someone in calls, messages or money
+  requests — ReelWright is for the user's own videos only.
+- **Test criteria:** 10 consented voice samples; every preset voice speaks
+  a 10-second and a 60-second script clearly; designed voices from the
+  structured choices; cloned voice compared side by side with the
+  original; each claimed language tried; emotion range checked; time to
+  make 60 seconds of speech and GPU/VRAM recorded. Lip-sync checked
+  separately in phase 2, with an honest score.
 
 ## What "done" means for each mode
 

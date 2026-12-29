@@ -29,9 +29,110 @@ export type VoiceMode = "none" | "preset" | "designed" | "cloned";
 
 export const MAX_CAST = 6;
 export const MAX_SCENE_CLIP_SECONDS = 15;
-export const VOICE_CONSENT_STATEMENT_VERSION = "voice-consent-v1";
+export const VOICE_CONSENT_STATEMENT_VERSION = "voice-consent-v2";
 export const VOICE_CONSENT_STATEMENT =
-  "This is my own voice, or I have written permission from the voice owner to clone and use it in ReelWright. I will not clone a celebrity or another person without their permission.";
+  "This is my own voice, or I have clear written permission from the voice owner to clone and use it in ReelWright. I understand my account can be blocked if I clone a voice without permission. I will not clone a celebrity, famous person, child, or a voice found online.";
+
+export const VOICE_SAMPLE_MIN_SECONDS = 10;
+export const VOICE_SAMPLE_BEST_MIN_SECONDS = 30;
+export const VOICE_SAMPLE_BEST_MAX_SECONDS = 60;
+export const VOICE_SAMPLE_MAX_SECONDS = 600;
+export const VOICE_SAMPLE_MAX_BYTES = 25 * 1024 * 1024;
+export const VOICE_READING_PARAGRAPH =
+  "Hello, this is my voice. I am recording this sample in a quiet room so ReelWright can learn how I sound. The morning light came through the window, and the city slowly woke up. I can speak calmly, I can speak with energy, and I can tell a story clearly from beginning to end.";
+export const VOICE_SAMPLE_GUIDANCE = [
+  "Best: 30 to 60 seconds of clean speech. Minimum: 10 seconds.",
+  "Use a quiet room. One person only. No music, TV, fan noise or echo if you can avoid it.",
+  "Speak naturally, about one hand-span from the microphone. Do not whisper or shout.",
+  "WAV is best. MP3 also works. Keep the file under 25 MB.",
+  "Only your own voice, or a voice with clear written permission. No celebrity, famous, child or online-found voices.",
+] as const;
+
+export type PresetVoice = {
+  code: string;
+  label: string;
+  description: string;
+  presentation: string;
+  tone: string;
+  language: string;
+};
+
+/** Ready voices offered on every plan. The friend must supply/license/test
+ * the actual voice assets or workflow settings behind each code before the
+ * voice workflow can go live; these codes are the stable ReelWright names. */
+export const PRESET_VOICES: PresetVoice[] = [
+  { code: "calm-narrator", label: "Calm narrator", description: "Steady adult narration for stories and explainers.", presentation: "neutral adult", tone: "calm", language: "en" },
+  { code: "warm-storyteller", label: "Warm storyteller", description: "Friendly book narration with gentle emotion.", presentation: "woman adult", tone: "warm", language: "en" },
+  { code: "young-woman", label: "Young woman", description: "Bright young-adult woman for creator and promo videos.", presentation: "woman young adult", tone: "bright", language: "en" },
+  { code: "deep-man", label: "Deep man", description: "Low, confident adult man for trailers and drama.", presentation: "man adult", tone: "deep", language: "en" },
+  { code: "book-trailer", label: "Book trailer", description: "Cinematic trailer voice with pauses and weight.", presentation: "neutral adult", tone: "cinematic", language: "en" },
+  { code: "faceless-animation", label: "Faceless animation", description: "Clear, lively narration for faceless animation.", presentation: "neutral adult", tone: "energetic", language: "en" },
+  { code: "cartoon-character", label: "Cartoon character", description: "Playful adult cartoon character voice, never a child voice.", presentation: "neutral adult", tone: "playful", language: "en" },
+  { code: "energetic-creator", label: "Energetic creator", description: "Fast, upbeat creator voice for hooks and promos.", presentation: "neutral adult", tone: "energetic", language: "en" },
+];
+
+export function presetVoice(code: string | null | undefined): PresetVoice | null {
+  return PRESET_VOICES.find((voice) => voice.code === code) ?? null;
+}
+export function isPresetVoiceCode(value: unknown): value is string {
+  return typeof value === "string" && PRESET_VOICES.some((voice) => voice.code === value);
+}
+
+export const DESIGNED_VOICE_PRESENTATIONS = [
+  { code: "woman", label: "Woman" },
+  { code: "man", label: "Man" },
+  { code: "neutral", label: "Neutral" },
+] as const;
+/** Adult only: ReelWright does not design or clone child voices. */
+export const DESIGNED_VOICE_AGE_FEELS = [
+  { code: "young_adult", label: "Young adult" },
+  { code: "adult", label: "Adult" },
+  { code: "mature_adult", label: "Mature adult" },
+] as const;
+export const DESIGNED_VOICE_TONES = [
+  { code: "calm", label: "Calm" },
+  { code: "warm", label: "Warm" },
+  { code: "happy", label: "Happy" },
+  { code: "serious", label: "Serious" },
+  { code: "cinematic", label: "Cinematic" },
+  { code: "playful", label: "Playful" },
+  { code: "scary", label: "Scary / dark" },
+  { code: "energetic", label: "Energetic" },
+] as const;
+export const DESIGNED_VOICE_SPEEDS = [
+  { code: "slow", label: "Slow" },
+  { code: "natural", label: "Natural" },
+  { code: "fast", label: "Fast" },
+] as const;
+export const DESIGNED_VOICE_STRENGTHS = [
+  { code: "soft", label: "Soft" },
+  { code: "natural", label: "Natural" },
+  { code: "strong", label: "Strong" },
+] as const;
+
+export type DesignedVoiceFields = {
+  presentation: string;
+  ageFeel: string;
+  tone: string;
+  speed: string;
+  strength: string;
+  accent: string;
+};
+
+function optionLabel(options: readonly { code: string; label: string }[], code: string): string {
+  return options.find((option) => option.code === code)?.label ?? code;
+}
+
+export function designedVoiceDescription(fields: DesignedVoiceFields, language: string): string {
+  return [
+    `${optionLabel(DESIGNED_VOICE_AGE_FEELS, fields.ageFeel)} ${optionLabel(DESIGNED_VOICE_PRESENTATIONS, fields.presentation).toLowerCase()} voice`,
+    `${optionLabel(DESIGNED_VOICE_TONES, fields.tone).toLowerCase()} tone`,
+    `${optionLabel(DESIGNED_VOICE_SPEEDS, fields.speed).toLowerCase()} speed`,
+    `${optionLabel(DESIGNED_VOICE_STRENGTHS, fields.strength).toLowerCase()} strength`,
+    fields.accent ? `${fields.accent} accent` : null,
+    language ? `speaking ${language}` : null,
+  ].filter(Boolean).join(", ");
+}
 
 export const GENERATION_ASPECTS = ["9:16", "1:1", "16:9", "4:5", "3:4", "21:9"] as const;
 export type GenerationAspect = (typeof GENERATION_ASPECTS)[number];
@@ -156,6 +257,7 @@ export type GenerationEntitlement = {
   maxVideoSeconds: number;
   maxCast: number;
   voiceModes: VoiceMode[];
+  maxClonedVoices: number;
 };
 
 export const GENERATION_ENTITLEMENTS: Record<string, GenerationEntitlement> = {
@@ -166,7 +268,8 @@ export const GENERATION_ENTITLEMENTS: Record<string, GenerationEntitlement> = {
     videoModes: ["text_to_video", "image_to_video"],
     maxVideoSeconds: 10,
     maxCast: MAX_CAST,
-    voiceModes: ["none", "preset", "designed", "cloned"],
+    voiceModes: ["none", "preset"],
+    maxClonedVoices: 0,
   },
   starter: {
     planCode: "starter",
@@ -176,6 +279,7 @@ export const GENERATION_ENTITLEMENTS: Record<string, GenerationEntitlement> = {
     maxVideoSeconds: 60,
     maxCast: MAX_CAST,
     voiceModes: ["none", "preset", "designed", "cloned"],
+    maxClonedVoices: 2,
   },
   pro: {
     planCode: "pro",
@@ -185,6 +289,7 @@ export const GENERATION_ENTITLEMENTS: Record<string, GenerationEntitlement> = {
     maxVideoSeconds: 180,
     maxCast: MAX_CAST,
     voiceModes: ["none", "preset", "designed", "cloned"],
+    maxClonedVoices: 10,
   },
 };
 
@@ -206,7 +311,9 @@ export function planGenerationLines(planCode: string): string[] {
     `Video: ${videoLabels}`,
     `Longest video: ${entitlement.maxVideoSeconds} seconds`,
     `Up to ${entitlement.maxCast} characters in one scene`,
-    "Voice: preset, designed or your own cloned voice (with permission)",
+    entitlement.maxClonedVoices === 0
+      ? "Voice: ready voices included"
+      : `Voice: ready + designed voices, up to ${entitlement.maxClonedVoices} cloned voices (own/licensed only)`,
   ];
 }
 
@@ -236,6 +343,37 @@ export function checkGenerationEntitlement(
     };
   }
   return { ok: true };
+}
+
+export function checkVoiceEntitlement(
+  planCode: string | null | undefined,
+  voiceMode: VoiceMode,
+  currentClonedVoices = 0,
+): EntitlementCheck {
+  const entitlement = generationEntitlement(planCode);
+  if (!entitlement.voiceModes.includes(voiceMode)) {
+    return {
+      ok: false,
+      reason:
+        voiceMode === "cloned"
+          ? `Cloned voices are on Starter (up to 2) and Pro (up to 10). Your ${entitlement.planName} plan includes ready voices.`
+          : `Designed voices are on Starter and Pro. Your ${entitlement.planName} plan includes ready voices.`,
+    };
+  }
+  if (voiceMode === "cloned" && currentClonedVoices >= entitlement.maxClonedVoices) {
+    return {
+      ok: false,
+      reason: `Your ${entitlement.planName} plan allows up to ${entitlement.maxClonedVoices} cloned voices. Delete one cloned voice first, or move to a bigger plan when paid plans open.`,
+    };
+  }
+  return { ok: true };
+}
+
+export function voicePlanLine(planCode: string | null | undefined): string {
+  const entitlement = generationEntitlement(planCode);
+  return entitlement.maxClonedVoices === 0
+    ? "Ready voices only on Free. Designed and cloned voices start on Starter."
+    : `Ready and designed voices, plus up to ${entitlement.maxClonedVoices} cloned voices on ${entitlement.planName}.`;
 }
 
 // ------------------------------------------------------------- scene plan
@@ -291,6 +429,7 @@ export type GenerationRequestInput = {
   cast: CastSelection[];
   voiceMode: string;
   voiceId: string;
+  voicePresetCode: string;
   voiceText: string;
 };
 
@@ -311,6 +450,7 @@ export type GenerationRequestValues = {
   cast: CastSelection[];
   voiceMode: VoiceMode;
   voiceId: string | null;
+  voicePresetCode: string | null;
   voiceText: string | null;
   sceneChunks: SceneChunk[];
 };
@@ -448,6 +588,12 @@ export function validateGenerationRequest(
       : "none";
   const voiceId = optionalUuid(input.voiceId.trim());
   if (input.voiceId.trim() && !voiceId) fieldErrors.voiceId = "That voice could not be found.";
+  const voicePresetCode = input.voicePresetCode.trim();
+  const voiceCheck = checkVoiceEntitlement(planCode, voiceMode);
+  if (!voiceCheck.ok) fieldErrors.voiceMode = voiceCheck.reason;
+  if (voiceMode === "preset" && !isPresetVoiceCode(voicePresetCode)) {
+    fieldErrors.voicePresetCode = "Choose a ready voice.";
+  }
   const voiceText = input.voiceText.trim();
   if (voiceText.length > 2000) {
     fieldErrors.voiceText = "Keep the spoken words to 2000 characters or fewer.";
@@ -488,6 +634,7 @@ export function validateGenerationRequest(
       cast,
       voiceMode,
       voiceId: voiceMode === "none" || voiceMode === "preset" ? null : voiceId,
+      voicePresetCode: voiceMode === "preset" ? voicePresetCode : null,
       voiceText: voiceMode === "none" ? null : voiceText || null,
       sceneChunks: durationSeconds
         ? planSceneChunks(durationSeconds).map((chunk) => ({
@@ -510,6 +657,14 @@ export type VoiceInput = {
   consentAttested: boolean;
   sampleFileName: string;
   sampleDurationSeconds: string;
+  sampleFileSizeBytes?: string;
+  sampleMimeType?: string;
+  designedPresentation?: string;
+  designedAgeFeel?: string;
+  designedTone?: string;
+  designedSpeed?: string;
+  designedStrength?: string;
+  designedAccent?: string;
 };
 
 export type VoiceValues = {
@@ -519,12 +674,64 @@ export type VoiceValues = {
   language: string | null;
   description: string | null;
   consentAttested: boolean;
-  sampleMetadata: Record<string, string | number>;
+  designed: DesignedVoiceFields | null;
+  sampleMetadata: Record<string, string | number | boolean>;
 };
 
 export type VoiceValidationResult =
   | { ok: true; values: VoiceValues }
   | { ok: false; fieldErrors: Record<string, string> };
+
+export type VoiceSampleMetadataInput = {
+  fileName: string;
+  mimeType?: string;
+  sizeBytes?: number | null;
+  durationSeconds?: number | null;
+};
+
+/** Shared browser/server sample checks. This checks metadata only; it does
+ * not prove one speaker, quiet room, or permission. Those need the consent
+ * statement now and audio checks when private upload/storage is connected. */
+export function validateVoiceSampleMetadata(
+  input: VoiceSampleMetadataInput,
+): Record<string, string> {
+  const fieldErrors: Record<string, string> = {};
+  const fileName = input.fileName.trim();
+  if (fileName) {
+    if (fileName.length > 200 || /[/\\]/.test(fileName)) {
+      fieldErrors.sampleFileName = "Write only the sample file name, with no folder path.";
+    } else if (!/\.(wav|mp3)$/i.test(fileName)) {
+      fieldErrors.sampleFileName = "Use a WAV or MP3 voice sample. WAV is best.";
+    }
+  }
+  const mime = (input.mimeType ?? "").trim().toLowerCase();
+  if (mime && !["audio/wav", "audio/x-wav", "audio/wave", "audio/mpeg", "audio/mp3"].includes(mime)) {
+    fieldErrors.sampleFileName = "Use a WAV or MP3 voice sample. WAV is best.";
+  }
+  if (input.sizeBytes != null) {
+    if (!Number.isFinite(input.sizeBytes) || input.sizeBytes < 1) {
+      fieldErrors.sampleFileName = "That voice sample file looks empty.";
+    } else if (input.sizeBytes > VOICE_SAMPLE_MAX_BYTES) {
+      fieldErrors.sampleFileName = "Keep the voice sample under 25 MB.";
+    }
+  }
+  if (input.durationSeconds != null) {
+    if (!Number.isFinite(input.durationSeconds) || input.durationSeconds < VOICE_SAMPLE_MIN_SECONDS) {
+      fieldErrors.sampleDurationSeconds = `Record at least ${VOICE_SAMPLE_MIN_SECONDS} seconds. Best is ${VOICE_SAMPLE_BEST_MIN_SECONDS} to ${VOICE_SAMPLE_BEST_MAX_SECONDS} seconds of clean speech.`;
+    } else if (input.durationSeconds > VOICE_SAMPLE_MAX_SECONDS) {
+      fieldErrors.sampleDurationSeconds = `Keep the sample to ${VOICE_SAMPLE_MAX_SECONDS} seconds or fewer. Best is ${VOICE_SAMPLE_BEST_MIN_SECONDS} to ${VOICE_SAMPLE_BEST_MAX_SECONDS} seconds.`;
+    }
+  }
+  return fieldErrors;
+}
+
+function validOption(
+  options: readonly { code: string; label: string }[],
+  value: string | undefined,
+): string | null {
+  const code = (value ?? "").trim();
+  return options.some((option) => option.code === code) ? code : null;
+}
 
 export function validateVoiceInput(input: VoiceInput): VoiceValidationResult {
   const fieldErrors: Record<string, string> = {};
@@ -541,7 +748,7 @@ export function validateVoiceInput(input: VoiceInput): VoiceValidationResult {
       : null;
   if (kind === "cloned" && !ownershipBasis) {
     fieldErrors.ownershipBasis =
-      "Cloning is only for your own voice, or a voice you have written permission to use. Celebrity and other-person cloning is not allowed.";
+      "Cloning is only for your own voice, or a voice with clear written permission. No celebrity, famous, child or online-found voices.";
   }
   if (kind === "cloned" && !input.consentAttested) {
     fieldErrors.consentAttested =
@@ -550,30 +757,59 @@ export function validateVoiceInput(input: VoiceInput): VoiceValidationResult {
 
   const language = input.language.trim();
   if (language.length > 35) fieldErrors.language = "Keep the language name short, for example English or Yoruba.";
-  const description = input.description.trim();
-  if (description.length > 1000) fieldErrors.description = "Keep the voice description to 1000 characters or fewer.";
-  if (kind === "designed" && !description) {
-    fieldErrors.description =
-      "Describe the designed voice: age range, tone, accent and energy. For example: “warm adult woman, calm storyteller, clear English”.";
-  }
+  const notes = input.description.trim();
+  if (notes.length > 1000) fieldErrors.description = "Keep the voice notes to 1000 characters or fewer.";
 
-  const sampleFileName = input.sampleFileName.trim();
-  if (sampleFileName.length > 200 || /[/\\]/.test(sampleFileName)) {
-    fieldErrors.sampleFileName = "Write only the sample file name, with no folder path.";
-  }
-  let sampleDuration: number | null = null;
-  if (input.sampleDurationSeconds.trim()) {
-    if (!/^\d+$/.test(input.sampleDurationSeconds.trim())) {
-      fieldErrors.sampleDurationSeconds = "Sample length must be whole seconds.";
-    } else {
-      sampleDuration = Number(input.sampleDurationSeconds.trim());
-      if (sampleDuration < 1 || sampleDuration > 600) {
-        fieldErrors.sampleDurationSeconds = "Sample length must be between 1 and 600 seconds.";
-      }
+  let designed: DesignedVoiceFields | null = null;
+  if (kind === "designed") {
+    const presentation = validOption(DESIGNED_VOICE_PRESENTATIONS, input.designedPresentation);
+    const ageFeel = validOption(DESIGNED_VOICE_AGE_FEELS, input.designedAgeFeel);
+    const tone = validOption(DESIGNED_VOICE_TONES, input.designedTone);
+    const speed = validOption(DESIGNED_VOICE_SPEEDS, input.designedSpeed);
+    const strength = validOption(DESIGNED_VOICE_STRENGTHS, input.designedStrength);
+    const accent = (input.designedAccent ?? "").trim();
+    if (!presentation) fieldErrors.designedPresentation = "Choose woman, man or neutral.";
+    if (!ageFeel) fieldErrors.designedAgeFeel = "Choose an adult age feel. Child voices are not allowed.";
+    if (!tone) fieldErrors.designedTone = "Choose the voice tone or emotion.";
+    if (!speed) fieldErrors.designedSpeed = "Choose slow, natural or fast.";
+    if (!strength) fieldErrors.designedStrength = "Choose soft, natural or strong.";
+    if (accent.length > 60) fieldErrors.designedAccent = "Keep the accent name short.";
+    if (presentation && ageFeel && tone && speed && strength) {
+      designed = { presentation, ageFeel, tone, speed, strength, accent };
     }
   }
 
+  const sampleFileName = input.sampleFileName.trim();
+  let sampleDuration: number | null = null;
+  if (input.sampleDurationSeconds.trim()) {
+    const parsed = Number(input.sampleDurationSeconds.trim());
+    if (!Number.isFinite(parsed)) {
+      fieldErrors.sampleDurationSeconds = "Sample length must be a number of seconds.";
+    } else {
+      sampleDuration = Math.round(parsed * 10) / 10;
+    }
+  }
+  let sampleSize: number | null = null;
+  if ((input.sampleFileSizeBytes ?? "").trim()) {
+    const parsed = Number((input.sampleFileSizeBytes ?? "").trim());
+    if (!Number.isFinite(parsed)) fieldErrors.sampleFileName = "That voice sample file could not be checked.";
+    else sampleSize = Math.round(parsed);
+  }
+  if (kind === "cloned") {
+    Object.assign(
+      fieldErrors,
+      validateVoiceSampleMetadata({
+        fileName: sampleFileName,
+        mimeType: input.sampleMimeType,
+        sizeBytes: sampleSize,
+        durationSeconds: sampleDuration,
+      }),
+    );
+  }
+
   if (Object.keys(fieldErrors).length > 0 || !kind) return { ok: false, fieldErrors };
+  const designedDescription = designed ? designedVoiceDescription(designed, language) : null;
+  const description = [designedDescription, notes].filter(Boolean).join(". ") || null;
   return {
     ok: true,
     values: {
@@ -581,11 +817,22 @@ export function validateVoiceInput(input: VoiceInput): VoiceValidationResult {
       kind,
       ownershipBasis: ownershipBasis ?? "own_voice",
       language: language || null,
-      description: description || null,
+      description,
       consentAttested: kind === "cloned" ? input.consentAttested : false,
+      designed,
       sampleMetadata: {
         ...(sampleFileName ? { sampleFileName } : {}),
         ...(sampleDuration ? { sampleDurationSeconds: sampleDuration } : {}),
+        ...(sampleSize ? { sampleFileSizeBytes: sampleSize } : {}),
+        ...((input.sampleMimeType ?? "").trim()
+          ? { sampleMimeType: (input.sampleMimeType ?? "").trim().toLowerCase() }
+          : {}),
+        ...(kind === "cloned"
+          ? {
+              sampleGuidanceVersion: "voice-sample-v1",
+              bestDurationSeconds: `${VOICE_SAMPLE_BEST_MIN_SECONDS}-${VOICE_SAMPLE_BEST_MAX_SECONDS}`,
+            }
+          : {}),
         storage: "not_uploaded_yet",
       },
     },

@@ -252,3 +252,91 @@ export async function setAccountStatus(
     return failure("set account status", error);
   }
 }
+
+/**
+ * Block or unblock one designed/cloned voice. A blocked voice keeps its
+ * row and consent record for proof, but generation refuses it. Blocking
+ * needs a plain reason the user can see. Unblocking returns it to
+ * "waiting for sample" until private storage and the voice workflow are
+ * connected and a later step marks it ready.
+ */
+export async function setVoiceBlocked(
+  _previous: SafetyAdminState,
+  formData: FormData,
+): Promise<SafetyAdminState> {
+  try {
+    const viewer = await requireAdmin("/admin/safety");
+    const voiceId = formText(formData, "voiceId");
+    const action = formText(formData, "voiceAction");
+    const reason = formText(formData, "reason").trim();
+    if (!isUuid(voiceId)) return { error: "That voice could not be found." };
+    if (action !== "block" && action !== "unblock") {
+      return { error: "Choose block or unblock." };
+    }
+    if (action === "block" && (reason.length < 3 || reason.length > 500)) {
+      return {
+        error: "Write a short reason for blocking this voice.",
+        fieldErrors: { reason: "Use 3 to 500 characters. The user will see this reason." },
+      };
+    }
+
+    const admin = createAdminClient();
+    const { data: voice, error: readError } = await admin
+      .from("voices")
+      .select("id, user_id, kind, status")
+      .eq("id", voiceId)
+      .maybeSingle();
+    if (readError) return failure("set voice blocked", readError);
+    if (!voice || voice.status === "deleted") return { error: "That voice could not be found." };
+    if (action === "block" && voice.status === "disabled") {
+      return { error: "This voice is already blocked." };
+    }
+    if (action === "unblock" && voice.status !== "disabled") {
+      return { error: "This voice is not blocked." };
+    }
+
+    const values =
+      action === "block"
+        ? {
+            status: "disabled" as const,
+            blocked_reason: reason,
+            blocked_at: new Date().toISOString(),
+            blocked_by: viewer.id,
+          }
+        : {
+            status: "pending_sample" as const,
+            blocked_reason: null,
+            blocked_at: null,
+            blocked_by: null,
+          };
+    const { data: updated, error } = await admin
+      .from("voices")
+      .update(values)
+      .eq("id", voiceId)
+      .eq("status", voice.status)
+      .select("id")
+      .maybeSingle();
+    if (error) return failure("set voice blocked", error);
+    if (!updated) {
+      return { error: "That voice changed while you were looking at it. Refresh and try again." };
+    }
+
+    await writeAdminAudit(admin, viewer, `voice.${action}`, "voices", voiceId, {
+      kind: voice.kind,
+      fromStatus: voice.status,
+      toStatus: values.status,
+    });
+    revalidateSafety();
+    revalidatePath("/author/studio");
+    revalidatePath("/creator/studio");
+    revalidatePath("/fanvue/studio");
+    return {
+      saved:
+        action === "block"
+          ? "Voice blocked. It can no longer be chosen for new videos."
+          : "Voice unblocked. It is back to “waiting for sample” until voice storage and cloning are connected.",
+    };
+  } catch (error) {
+    return failure("set voice blocked", error);
+  }
+}

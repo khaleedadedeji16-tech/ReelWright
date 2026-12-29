@@ -14,6 +14,7 @@ import {
   setAccountStatus,
   setIdCheckStatus,
   setPersonaApproval,
+  setVoiceBlocked,
   type SafetyAdminState,
 } from "@/lib/safety/admin-actions";
 import {
@@ -201,6 +202,52 @@ export function AccountStatusForm({
             onChange={(event) => setReason(event.target.value)}
             error={state.fieldErrors?.reason}
           />
+        </>
+      )}
+    </Shell>
+  );
+}
+
+
+export function VoiceBlockForm({
+  voiceId,
+  blocked,
+}: {
+  voiceId: string;
+  blocked: boolean;
+}) {
+  const [reason, setReason] = useState("");
+  return (
+    <Shell
+      action={setVoiceBlocked}
+      submitLabel={blocked ? "Unblock voice" : "Block voice"}
+    >
+      {(state) => (
+        <>
+          <input type="hidden" name="voiceId" value={voiceId} />
+          <input
+            type="hidden"
+            name="voiceAction"
+            value={blocked ? "unblock" : "block"}
+          />
+          {blocked ? (
+            <p className="text-sm text-text-secondary">
+              Unblocking returns this voice to “waiting for sample”. It still
+              cannot make audio until private sample storage and the voice
+              workflow are connected.
+            </p>
+          ) : (
+            <Input
+              label="Reason for blocking (the user will see this)"
+              name="reason"
+                value={reason}
+                onChange={(event) => setReason(event.target.value)}
+                maxLength={500}
+                required
+                placeholder="Example: reported as another person's voice without permission"
+              error={state.fieldErrors?.reason}
+            />
+          )}
         </>
       )}
     </Shell>

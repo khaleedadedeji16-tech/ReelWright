@@ -115,7 +115,7 @@ const generationInput = (overrides: Record<string, unknown> = {}) => ({
   ],
   voice: {
     mode: "preset",
-    voiceId: "preset-storyteller-1",
+    presetCode: "warm-storyteller",
     text: "Some doors only open once.",
     language: "en-GB",
   },
@@ -136,6 +136,7 @@ test("generation blanks are simple, mirrored and bounded like the worker", () =>
   assert.equal(blanks.castCount, 2);
   assert.match(String(blanks.cast), /"name":"Ada"/);
   assert.equal(blanks.voiceMode, "preset");
+  assert.equal(blanks.voicePresetCode, "warm-storyteller");
   assert.equal(blanks.voiceText, "Some doors only open once.");
   assert.equal(blanks.sceneCount, 6);
   assert.ok(Object.values(blanks).every((v) => ["string", "number"].includes(typeof v)));
@@ -167,6 +168,11 @@ test("plan caps, cast/voice/scene-plan limits and unsafe ids are refused", () =>
     generationInput({ voice: { mode: "cloned", voiceId: "v1", text: "Hi" } }),
     generationInput({ voice: { mode: "preset", text: "x".repeat(4001) } }),
     generationInput({ voice: { mode: "preset", language: "english!" } }),
+    generationInput({ voice: { mode: "preset", presetCode: "celebrity-voice", text: "Hi" } }),
+    generationInput({ voice: { mode: "preset", text: "Hi" } }),
+    generationInput({
+      voice: { mode: "designed", text: "Hi", design: { ageFeel: "child" } },
+    }),
     generationInput({ scenePlan: Array.from({ length: 4 }, () => ({ prompt: "x", durationSeconds: 16 })) }),
     generationInput({
       durationSeconds: 180,
@@ -200,6 +206,23 @@ test("image modes need no duration; cloned voice needs consent", () => {
   ) as unknown as Record<string, unknown>;
   assert.equal(cloned.voiceMode, "cloned");
   assert.match(String(cloned.voice), /"consentConfirmed":true/);
+  const designed = normalizeBlanks(
+    generationInput({
+      voice: {
+        mode: "designed",
+        text: "Hello",
+        design: {
+          presentation: "woman",
+          ageFeel: "adult",
+          tone: "warm",
+          speed: "slow",
+          strength: "soft",
+          accent: "British",
+        },
+      },
+    }),
+  ) as unknown as Record<string, unknown>;
+  assert.match(String(designed.voiceDesign), /"ageFeel":"adult"/);
 });
 
 test("mock generation job validates and maps JSON-text blanks", () => {

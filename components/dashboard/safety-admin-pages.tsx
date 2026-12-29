@@ -5,6 +5,7 @@ import { formatDashboardDate } from "@/lib/dashboard/view-models";
 import type {
   AccountSafetyData,
   PersonaQueueData,
+  VoiceSafetyData,
 } from "@/lib/safety/loaders";
 import {
   accountStatusLabel,
@@ -16,6 +17,7 @@ import {
   AccountStatusForm,
   IdCheckStatusForm,
   PersonaApprovalForm,
+  VoiceBlockForm,
 } from "./safety-admin-forms";
 
 function shortId(value: string): string {
@@ -229,6 +231,111 @@ export function AccountSafetyListView({
             </div>
           </Card>
         ))
+      )}
+    </section>
+  );
+}
+
+
+function voiceStatusLabel(status: string): string {
+  if (status === "disabled") return "Blocked";
+  if (status === "pending_sample") return "Waiting for sample";
+  if (status === "pending_consent") return "Waiting for permission";
+  if (status === "ready") return "Ready";
+  return status;
+}
+
+/** Designed/cloned voices: block a voice reported without permission. */
+export function VoiceSafetyListView({
+  data,
+  timeZone,
+}: {
+  data: VoiceSafetyData;
+  timeZone: string;
+}) {
+  if (data.state === "setupNeeded") {
+    return (
+      <Card title="Voices need one setup step">
+        <p className="text-muted">
+          Voice safety is not set up in this database yet. Run migrations
+          0013 and 0014 in the test Supabase project, then refresh this page.
+        </p>
+      </Card>
+    );
+  }
+  if (data.state === "failed") return <FailedCard what="voices" />;
+  return (
+    <section aria-labelledby="voice-safety" className="flex flex-col gap-4">
+      <div>
+        <h3 id="voice-safety" className="font-heading text-lg font-semibold">
+          Voices
+        </h3>
+        <p className="text-sm text-muted">
+          Designed and cloned voices. Block a voice if it was reported as
+          cloned without permission. A blocked voice cannot be chosen for
+          new videos; the row and permission statement stay for proof.
+        </p>
+      </div>
+      {data.capped ? (
+        <p className="text-sm text-muted">
+          Showing the first {data.voices.length} voices. There may be more.
+        </p>
+      ) : null}
+      {data.voices.length === 0 ? (
+        <EmptyState
+          title="No designed or cloned voices yet"
+          description="When users design or clone voices, they will appear here."
+        />
+      ) : (
+        <div className="grid gap-4">
+          {data.voices.map((voice) => (
+            <Card key={voice.id}>
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <p className="font-medium">
+                    {voice.name}{" "}
+                    <span className="text-sm font-normal text-muted">
+                      ({voice.kind})
+                    </span>
+                  </p>
+                  <p className="text-sm text-muted">
+                    Owner: {voice.ownerName ?? "No display name"}
+                    {voice.ownerRole ? ` · ${voice.ownerRole}` : ""} · voice{" "}
+                    {shortId(voice.id)}
+                  </p>
+                  <p className="text-sm text-muted">
+                    Basis: {voice.ownershipBasis.replaceAll("_", " ")}
+                    {voice.language ? ` · ${voice.language}` : ""} · added{" "}
+                    {formatDashboardDate(voice.createdAt, timeZone)}
+                  </p>
+                  <p className="text-sm text-muted">
+                    {voice.consentAttestedAt
+                      ? `Permission statement saved ${formatDashboardDate(voice.consentAttestedAt, timeZone)}`
+                      : "No permission statement saved"}
+                  </p>
+                  {voice.status === "disabled" && voice.blockedReason ? (
+                    <p className="text-sm text-danger-text">
+                      Blocked
+                      {voice.blockedAt
+                        ? ` ${formatDashboardDate(voice.blockedAt, timeZone)}`
+                        : ""}
+                      : {voice.blockedReason}
+                    </p>
+                  ) : null}
+                </div>
+                <Badge variant={voice.status === "disabled" ? "danger" : "neutral"}>
+                  {voiceStatusLabel(voice.status)}
+                </Badge>
+              </div>
+              <div className="mt-4">
+                <VoiceBlockForm
+                  voiceId={voice.id}
+                  blocked={voice.status === "disabled"}
+                />
+              </div>
+            </Card>
+          ))}
+        </div>
       )}
     </section>
   );

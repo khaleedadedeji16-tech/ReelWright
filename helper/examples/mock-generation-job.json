@@ -60,7 +60,7 @@
         "language": "en-GB",
         "mode": "preset",
         "text": "Some doors only open once.",
-        "voiceId": "preset-storyteller-1"
+        "presetCode": "warm-storyteller"
       }
     },
     "kind": "generation",

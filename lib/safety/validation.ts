@@ -203,6 +203,7 @@ export const REPORT_CATEGORIES = [
   { code: "underage", label: "Possible underage person" },
   { code: "non_consensual", label: "Possible non-consensual content" },
   { code: "impersonation", label: "Possible impersonation" },
+  { code: "voice_without_permission", label: "Voice cloned without permission" },
   { code: "copyright", label: "Possible copyright problem" },
   { code: "spam", label: "Spam" },
   { code: "harassment", label: "Harassment" },
@@ -354,7 +355,9 @@ export function isMissingAccountSafetyError(error: unknown): boolean {
       message.includes("blocked_reason") ||
       message.includes("delete_requested_at") ||
       message.includes("story_plan_id") ||
-      message.includes("job_id")) &&
+      message.includes("job_id") ||
+      message.includes("voice_id") ||
+      message.includes("voices")) &&
     (message.includes("does not exist") ||
       message.includes("schema cache") ||
       message.includes("could not find"))

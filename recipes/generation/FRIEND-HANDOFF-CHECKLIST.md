@@ -154,18 +154,48 @@ decide what they rent.
 - [ ] Sound choices: keep original, replace with voice, silent — which work?
 - [ ] Style-change strength setting and flicker test samples.
 
-### Voice (preset / designed / cloned)
-- [ ] Preset voice list: id, display name, language(s), sample audio each,
-  and the licence for each voice.
-- [ ] Designed voice: how the description is used, and how ReelWright saves
-  and reuses the result (file? embedding? seed?).
-- [ ] Cloned voice: what sample is needed (length, format, quiet room?),
-  how the clone is stored, how it is deleted, and proof it only works from
-  a consented sample. Never send a real person's sample in the pack.
-- [ ] Languages that really work (tested, with samples), longest text per
-  run, and whether sentence timings come out for captions.
-- [ ] Lip-sync: does any workflow move a character's mouth to the voice?
-  Honest sample if yes; "not yet" is a fine answer.
+### Voice (ready / designed / cloned) — see `VOICE-PLAN.md`
+
+Owner-approved plan (2026-12-29): ready voices on every plan; Starter adds
+designed voices and up to 2 cloned voices; Pro up to 10 cloned. Cloning is
+own voice or clear written permission only — no celebrity, famous, child or
+online-found voices. **First engine to test: Chatterbox (MIT/commercial).
+Do not build on F5-TTS main weights (non-commercial licence).** Narration
+and captions first; lip-sync is phase 2.
+
+- [ ] Chatterbox: exact version/commit, licence file, model files (name,
+  source, folder, size, licence, SHA-256), custom nodes (repo, exact
+  version/commit, licence, extra Python packages), ComfyUI/Python/PyTorch/
+  CUDA versions tested.
+- [ ] Workflow JSON in API format and UI format for preset, designed and
+  cloned voice (three graphs, or one graph with differences marked).
+- [ ] Input map with exact node IDs/fields for: preset code, designed
+  fields (presentation, age feel — adult only, tone, speed, strength,
+  accent), language, spoken words, voice sample file, emotion/strength
+  controls, seed.
+- [ ] Output map: audio node, format (WAV preferred), sample rate, how
+  duration and any sentence timings are reported.
+- [ ] Ready voices for each ReelWright preset code (calm-narrator,
+  warm-storyteller, young-woman, deep-man, book-trailer,
+  faceless-animation, cartoon-character, energetic-creator): assets or
+  fixed settings, licence per voice, language(s), sample clip each.
+- [ ] Designed voice: how each choice maps to real workflow inputs. If the
+  model cannot truly design a voice, say so and map to closest preset +
+  settings. How is a designed voice saved/reused (settings, embedding,
+  file — size/format)?
+- [ ] Cloned voice: sample needs confirmed against ReelWright guidance
+  (best 30–60s, minimum 10s, quiet room, one person, WAV/MP3), how the
+  clone is stored, how it is deleted, proof it only runs from a consented
+  sample. Never send a real person's sample in the pack beyond consented
+  test samples.
+- [ ] Test pack: 10 voice samples (consented), good and bad outputs,
+  settings/seeds, time per 10s of speech, GPU/VRAM, cold vs warm start,
+  failure examples (noise, two speakers, too short, music).
+- [ ] Languages that really work (tested, with samples), emotion control
+  range, longest text per run, sentence splitting/pauses, and whether
+  sentence timings come out for captions.
+- [ ] Lip-sync: phase 2 only. Honest sample if a workflow exists; "not
+  yet" is a fine answer. Do not block voice on lip-sync.
 
 ## How ReelWright will check the pack
 

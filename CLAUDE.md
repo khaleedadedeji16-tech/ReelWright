@@ -58,8 +58,12 @@ is also built locally: images included on every plan in any offered
 style (text-to-image and image-to-image), video beyond trailers via
 text-to-video/image-to-video/video-to-video (Free text/image-to-video
 max 10s, Starter all modes max 60s, Pro max 180s), multi-character cast
-(cap 6), and preset/designed/cloned voices with consent. Migration
-0013 must be run after 0012, then verify.sql. No generation mode is
+(cap 6), and the approved voice plan: ready voices on every plan,
+designed voices plus up to 2 cloned voices on Starter, up to 10 cloned
+on Pro, own/licensed cloning only with the saved permission statement,
+Fanvue clone lock, report/block, Chatterbox first to test, lip-sync
+later (recipes/generation/VOICE-PLAN.md). Migrations 0013 then 0014
+must be run after 0012, then verify.sql. No generation mode is
 live until its ComfyUI workflow/models are supplied, tested and set
 live; Studio requests wait honestly as waiting_setup until then.
 
@@ -451,17 +455,27 @@ In `components/dashboard`:
   applies nothing yet (202 accepted-not-applied). Admin plan edit,
   grant-free-month and cancel-record actions are audit-logged.
 - Generation Studio (`/{role}/studio`, `lib/generation`,
-  `components/dashboard/studio-*.tsx`, migration 0013): shared form for
+  `components/dashboard/studio-*.tsx`, migrations 0013/0014): shared form for
   text-to-image/image-to-image (positive+negative prompt, style choice,
   reference/cast, background/outfit/character edit instruction) and
   text-to-video/image-to-video/video-to-video (films, faceless
   animation, book films, Fanvue). Plan entitlements are code by plan
   code: images every plan/any style; Free video text/image max 10s;
   Starter all modes max 60s; Pro max 180s. Cast cap 6 saved
-  characters/personas plus named extras. Voice preset/designed/cloned;
-  cloned requires own/licensed basis + consent statement version, can
-  be deleted, sample metadata only until upload/storage exists, no
-  audio blobs in DB. A request queues a job only when a live
+  characters/personas plus named extras. Voice: ready/preset catalog
+  on every plan (preset code frozen on the request); designed voices
+  (structured adult-only fields) and cloned voices on Starter (max 2)
+  and Pro (max 10), enforced server-side with the cloned count;
+  cloned requires own/licensed basis + consent statement
+  `voice-consent-v2`, Fanvue clones need the Fanvue lock, sample
+  guidance 30-60s best/10s min WAV/MP3, browser recording is local
+  preview/download only, sample metadata only until private
+  upload/storage exists, no audio blobs in DB or browser storage.
+  Saved voices stay pending_sample; users can delete (clears sample
+  details) or report a voice, admin can block/unblock with a reason
+  (Admin Safety, audit-logged); blocked voices cannot be chosen.
+  Worker/helper refuse cloned without consent, unknown preset codes,
+  and non-adult designed fields. A request queues a job only when a live
   workflow_template with the exact mode recipe_key
   (generation-text-to-image etc.) and ready power both exist; otherwise
   it is saved waiting_setup with plain words. Fanvue public promo and
@@ -661,15 +675,20 @@ Generation
   day, PC helper / GPU connection, attempt limits, worker lease
   (owner + expiry), idempotency key, plain `error_code`, recipe version
   and a frozen workflow snapshot.
-- `generation_requests` / `generation_request_cast` (migration 0013) —
-  Studio image/video requests (mode, destination, prompts, style,
-  aspect, duration, plan snapshot, reference/source/voice links,
+- `generation_requests` / `generation_request_cast` (migrations
+  0013/0014) — Studio image/video requests (mode, destination,
+  prompts, style, aspect, duration, plan snapshot,
+  reference/source/voice links incl. voice_preset_code snapshot,
   recipe/job links, waiting_setup until workflow+power ready) and up
   to 6 cast members per request. Users read own; server code writes.
-- `voices` (migration 0013) — preset/designed/cloned voice records.
-  Cloned requires own/licensed ownership + consent attestation/version;
-  sample is a files link + metadata only, never audio in the database.
-  Delete is a status/deleted_at marker by server code.
+- `voices` (migrations 0013/0014) — preset/designed/cloned voice
+  records. Cloned requires own/licensed ownership + consent
+  attestation/version; designed fields are structured and adult-only;
+  preset_code names a catalog ready voice; blocked_reason/at/by record
+  an admin block (status disabled). Sample is a files link + metadata
+  only, never audio in the database. Delete is a status/deleted_at
+  marker by server code and clears sample/provider details.
+  `safety_reports.voice_id` (0014) links a voice report.
 - `gpu_connections` — a user's own GPU setup (no secrets), with a display
   name for the connect-power page and admin room. Migration 0010 adds
   `last_error_code` for the plain RunPod test result. `pending`/`error`

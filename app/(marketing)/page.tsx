@@ -79,7 +79,7 @@ const steps = [
 const features = [
   {
     title: "Studio: images and films",
-    body: "Images are included on every plan, any style, from words or from a reference image. Video goes beyond trailers into films and faceless animation, with multiple characters and preset, designed or permitted cloned voices.",
+    body: "Images are included on every plan, any style, from words or from a reference image. Video goes beyond trailers into films and faceless animation, with multiple characters. Ready voices are on every plan; designed voices and up to 2 cloned voices start on Starter, up to 10 on Pro.",
   },
   {
     title: "AI helper",
@@ -126,7 +126,7 @@ const faqs = [
   },
   {
     q: "Can I clone a voice?",
-    a: "Only your own voice, or a voice you have written permission to use. ReelWright saves that permission statement with the voice and lets you delete the voice. Celebrity and other-person cloning without permission is not allowed.",
+    a: "Ready voices are included on Free. Starter adds designed voices and up to 2 cloned voices; Pro allows up to 10 cloned voices. Cloning is only for your own voice, or a voice with clear written permission. No celebrity, famous, child or online-found voices. ReelWright saves the permission statement, lets you delete the voice, and can block accounts that clone without permission. Voice sample upload and cloning are still being connected and tested.",
   },
   {
     q: "I am not technical. Can I use this?",
@@ -294,7 +294,7 @@ export default function HomePage() {
           <SectionHeading
             eyebrow="Studio"
             title="Images free on every plan. Video beyond trailers."
-            body="Positive prompt for what you want, negative prompt for what you do not want, any offered style, a cast of up to six characters, and preset, designed or permitted cloned voices. Generation runs on your own RunPod or PC, and each workflow opens only after it is tested and set live."
+            body="Positive prompt for what you want, negative prompt for what you do not want, any offered style, and a cast of up to six characters. Ready voices are on every plan; Starter adds designed voices and up to 2 cloned voices, Pro up to 10. Generation runs on your own RunPod or PC, and each workflow opens only after it is tested and set live."
           />
           <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {GENERATION_MODES.map((entry, index) => (
@@ -311,10 +311,14 @@ export default function HomePage() {
             <Reveal delayMs={220}>
               <article className="rw-lift h-full rounded-card border bg-surface p-6">
                 <Badge variant="warning">Voice with permission</Badge>
-                <h3 className="mt-4 font-heading text-lg font-semibold">Create or clone a voice</h3>
+                <h3 className="mt-4 font-heading text-lg font-semibold">Ready, designed or cloned voice</h3>
                 <p className="mt-2 text-muted">
-                  Use a preset voice, design a narrator, or clone your own voice with a saved
-                  permission statement. Delete a saved voice at any time.
+                  Free includes ready voices like calm narrator, book trailer and faceless
+                  animation. Starter adds designed voices and up to 2 cloned voices; Pro up to
+                  10. Clone only your own voice or one with clear written permission — never a
+                  celebrity, famous, child or online-found voice. Delete a saved voice at any
+                  time. Sample upload and cloning are still being connected and tested;
+                  narration and captions come first, lip-sync later.
                 </p>
               </article>
             </Reveal>
@@ -369,7 +373,7 @@ export default function HomePage() {
           <SectionHeading
             eyebrow="Pricing"
             title="Clear monthly prices. Your power stays yours."
-            body="Images are included on every plan, in any style. Free video is text-to-video and image-to-video up to 10 seconds; Starter adds video-to-video up to 1 minute; Pro goes up to 3 minutes. Generation runs on your own RunPod or PC, so prices never include graphics-card time. Payments are not switched on yet."
+            body="Images are included on every plan, in any style. Free video is text-to-video and image-to-video up to 10 seconds with ready voices; Starter adds video-to-video up to 1 minute, designed voices and up to 2 cloned voices; Pro goes up to 3 minutes with up to 10 cloned voices. Generation runs on your own RunPod or PC, so prices never include graphics-card time. Payments are not switched on yet."
           />
           <div className="mt-10 grid gap-5 md:grid-cols-3">
             {PLAN_CATALOG.map((plan, index) => (

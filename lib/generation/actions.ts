@@ -9,10 +9,12 @@ import { accountUseError, loadFanvueAdultLock } from "@/lib/safety/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import {
+  checkVoiceEntitlement,
   generationEntitlement,
   generationModeInfo,
   generationStyleLabel,
   isMissingGenerationTableError,
+  presetVoice,
   validateGenerationRequest,
   validateVoiceInput,
   VOICE_CONSENT_STATEMENT_VERSION,
@@ -27,7 +29,7 @@ export type GenerationActionState = {
 };
 
 const SETUP_NEEDED =
-  "Studio tables are not in this database yet. The owner needs to run migration 0013 in the test Supabase project, then refresh.";
+  "Studio tables are not in this database yet. The owner needs to run migrations 0013 and 0014 in the test Supabase project, then refresh.";
 
 function roleFrom(formData: FormData): GenerationRole | null {
   const value = formData.get("role");
@@ -103,6 +105,7 @@ export async function createGenerationRequest(
       cast: parseCast(formData),
       voiceMode: formText(formData, "voiceMode"),
       voiceId: formText(formData, "voiceId"),
+      voicePresetCode: formText(formData, "voicePresetCode"),
       voiceText: formText(formData, "voiceText"),
     },
     planCode,
@@ -122,6 +125,21 @@ export async function createGenerationRequest(
       null;
     const lock = await loadFanvueAdultLock(supabase, viewer.id, personaId);
     if (!lock.ok) return { error: lock.message };
+  }
+
+  // Fanvue voice cloning needs the full Fanvue lock, even for a public
+  // promo destination: the clone itself is Fanvue persona work.
+  if (role === "fanvue" && values.voiceMode === "cloned" && values.destination !== "fanvue_only") {
+    const personaId =
+      values.referencePersonaId ??
+      values.cast.find((member) => member.personaId)?.personaId ??
+      null;
+    const lock = await loadFanvueAdultLock(supabase, viewer.id, personaId);
+    if (!lock.ok) {
+      return {
+        error: `Cloned voices for Fanvue stay locked until the Fanvue checks pass. ${lock.message}`,
+      };
+    }
   }
 
   // Ownership: every referenced character/persona/voice must be the
@@ -179,12 +197,16 @@ export async function createGenerationRequest(
     }
   }
 
-  let voiceName: string | null = null;
+  let voiceName: string | null =
+    values.voiceMode === "preset" ? (presetVoice(values.voicePresetCode)?.label ?? null) : null;
   let voiceConsentConfirmed = false;
+  let voiceDesign: Record<string, string | null> | null = null;
+  let voiceLanguage: string | null = null;
+  let voiceDescription: string | null = null;
   if (values.voiceId) {
     const { data: voice, error } = await supabase
       .from("voices")
-      .select("id, name, kind, status, consent_attested_at")
+      .select("id, name, kind, status, consent_attested_at, blocked_reason, language, description, designed_presentation, designed_age_feel, designed_tone, designed_speed, designed_strength, designed_accent")
       .eq("id", values.voiceId)
       .eq("user_id", viewer.id)
       .neq("status", "deleted")
@@ -196,8 +218,33 @@ export async function createGenerationRequest(
     if (!voice || voice.kind !== values.voiceMode) {
       return { error: "Choose one of your saved voices for this voice type." };
     }
+    if (voice.status === "disabled") {
+      return {
+        error: voice.blocked_reason
+          ? `This voice is blocked and cannot be used. Reason: ${voice.blocked_reason}`
+          : "This voice is blocked and cannot be used. Contact the owner through Help if you think this is wrong.",
+      };
+    }
+    if (values.voiceMode === "cloned" && !voice.consent_attested_at) {
+      return { error: "This cloned voice has no permission statement saved, so it cannot be used." };
+    }
     voiceName = voice.name;
     voiceConsentConfirmed = Boolean(voice.consent_attested_at);
+    voiceLanguage =
+      voice.language && /^[A-Za-z]{2,3}(-[A-Za-z]{2})?$/.test(voice.language)
+        ? voice.language
+        : null;
+    voiceDescription = voice.description;
+    if (voice.kind === "designed") {
+      voiceDesign = {
+        presentation: voice.designed_presentation,
+        ageFeel: voice.designed_age_feel,
+        tone: voice.designed_tone,
+        speed: voice.designed_speed,
+        strength: voice.designed_strength,
+        accent: voice.designed_accent,
+      };
+    }
   }
 
   // A job is only queued when a live recipe for this exact mode exists
@@ -261,6 +308,7 @@ export async function createGenerationRequest(
     source_description: values.sourceDescription,
     voice_id: values.voiceId,
     voice_mode: values.voiceMode,
+    voice_preset_code: values.voicePresetCode,
     voice_text: values.voiceText,
     workflow_template_id: template?.id ?? null,
     recipe_key: info.recipeKey,
@@ -325,7 +373,11 @@ export async function createGenerationRequest(
       voice: {
         mode: values.voiceMode,
         voiceId: values.voiceId,
+        presetCode: values.voicePresetCode,
         voiceName,
+        language: voiceLanguage,
+        description: voiceDescription,
+        design: voiceDesign,
         consentConfirmed: voiceConsentConfirmed,
         text: values.voiceText,
       },
@@ -415,18 +467,66 @@ export async function createVoice(
     consentAttested: formData.get("consentAttested") === "on",
     sampleFileName: formText(formData, "sampleFileName"),
     sampleDurationSeconds: formText(formData, "sampleDurationSeconds"),
+    sampleFileSizeBytes: formText(formData, "sampleFileSizeBytes"),
+    sampleMimeType: formText(formData, "sampleMimeType"),
+    designedPresentation: formText(formData, "designedPresentation"),
+    designedAgeFeel: formText(formData, "designedAgeFeel"),
+    designedTone: formText(formData, "designedTone"),
+    designedSpeed: formText(formData, "designedSpeed"),
+    designedStrength: formText(formData, "designedStrength"),
+    designedAccent: formText(formData, "designedAccent"),
   });
   if (!result.ok) {
     return { error: "Check the voice fields, then try again.", fieldErrors: result.fieldErrors };
   }
   const values = result.values;
+
+  // Plan voice rights: Free ready voices only; Starter designed + up to
+  // 2 cloned; Pro designed + up to 10 cloned. Count every non-deleted
+  // cloned voice (including blocked ones) so blocking cannot be used to
+  // quietly make room for another clone.
+  const money = await loadMoneyPage(viewer);
+  const planCode = money.currentPlan?.code ?? "free";
+  let currentClonedVoices = 0;
+  if (values.kind === "cloned") {
+    const { count, error: countError } = await supabase
+      .from("voices")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", viewer.id)
+      .eq("kind", "cloned")
+      .neq("status", "deleted");
+    if (countError) {
+      logError("count cloned voices", countError);
+      return {
+        error: isMissingGenerationTableError(countError)
+          ? SETUP_NEEDED
+          : "We could not check your cloned voice limit. Try again.",
+      };
+    }
+    currentClonedVoices = count ?? 0;
+  }
+  const voiceCheck = checkVoiceEntitlement(planCode, values.kind, currentClonedVoices);
+  if (!voiceCheck.ok) return { error: voiceCheck.reason };
+
+  // Fanvue cloning needs the full Fanvue lock first: 18+ declaration,
+  // ID check passed, and an approved persona.
+  if (role === "fanvue" && values.kind === "cloned") {
+    const lock = await loadFanvueAdultLock(supabase, viewer.id, null);
+    if (!lock.ok) {
+      return {
+        error: `Fanvue voice cloning stays locked until the Fanvue checks pass. ${lock.message}`,
+      };
+    }
+  }
+
   const admin = createAdminClient();
   const { error } = await admin.from("voices").insert({
     user_id: viewer.id,
     name: values.name,
     kind: values.kind,
-    // Honest foundation state: sample upload/storage and the voice
-    // workflow are not connected yet, so a saved voice is not "ready".
+    // Honest foundation state: private sample upload/storage and the
+    // Chatterbox voice workflow are not connected yet, so a saved voice
+    // is not "ready". No audio was uploaded by this form.
     status: "pending_sample",
     ownership_basis: values.ownershipBasis,
     language: values.language,
@@ -435,6 +535,12 @@ export async function createVoice(
     consent_statement_version: values.consentAttested
       ? VOICE_CONSENT_STATEMENT_VERSION
       : null,
+    designed_presentation: values.designed?.presentation ?? null,
+    designed_age_feel: values.designed?.ageFeel ?? null,
+    designed_tone: values.designed?.tone ?? null,
+    designed_speed: values.designed?.speed ?? null,
+    designed_strength: values.designed?.strength ?? null,
+    designed_accent: values.designed?.accent || null,
     sample_metadata: values.sampleMetadata,
   });
   if (error) {
@@ -446,10 +552,11 @@ export async function createVoice(
     };
   }
   revalidatePath(`/${role}/studio`);
+  const entitlement = generationEntitlement(planCode);
   return {
     saved:
       values.kind === "cloned"
-        ? "Voice saved with your permission statement. Sample upload and voice cloning are still being connected, so it is marked “waiting for sample”, not ready yet."
+        ? `Cloned voice saved with your permission statement (${currentClonedVoices + 1} of ${entitlement.maxClonedVoices} on ${entitlement.planName}). No audio was uploaded yet: private sample storage and voice cloning are still being connected, so it is marked “waiting for sample”, not ready yet.`
         : "Designed voice saved. The voice workflow is still being connected, so it is marked “waiting for sample”, not ready yet.",
   };
 }
@@ -465,7 +572,13 @@ export async function deleteVoice(
   const admin = createAdminClient();
   const { data, error } = await admin
     .from("voices")
-    .update({ status: "deleted", deleted_at: new Date().toISOString() })
+    .update({
+      status: "deleted",
+      deleted_at: new Date().toISOString(),
+      sample_file_id: null,
+      sample_metadata: {},
+      provider_voice_id: null,
+    })
     .eq("id", voiceId)
     .eq("user_id", viewer.id)
     .neq("status", "deleted")
@@ -477,5 +590,8 @@ export async function deleteVoice(
   }
   if (!data) return { error: "We could not find that voice." };
   revalidatePath(`/${role}/studio`);
-  return { saved: "Voice deleted. It can no longer be chosen for new videos." };
+  return {
+    saved:
+      "Voice deleted. It can no longer be chosen for new videos, and its sample details were cleared. When private sample storage is connected, deleting will also remove the stored sample file.",
+  };
 }

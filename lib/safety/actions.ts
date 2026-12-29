@@ -19,7 +19,7 @@ export type SafetyReportState = {
 const SAVE_FAILED = "We could not send that report. Please check the form and try again.";
 const NOT_FOUND = "That item was not found in your account. It may have been deleted.";
 const SETUP_NEEDED =
-  "This kind of report needs one setup step first. The owner needs to run migration 0011 in the test Supabase project, then try again.";
+  "This kind of report needs one setup step first. The owner needs to run migrations 0011 and 0014 in the test Supabase project, then try again.";
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 
@@ -45,7 +45,7 @@ function optionalId(
 
 async function ownsRow(
   supabase: Supabase,
-  table: "story_plans" | "scheduled_posts" | "jobs" | "personas",
+  table: "story_plans" | "scheduled_posts" | "jobs" | "personas" | "voices",
   id: string,
   userId: string,
 ): Promise<boolean> {
@@ -62,7 +62,9 @@ async function ownsRow(
 /**
  * Send a safety report to the owner. The reporter is always the signed-in
  * user (never taken from the form). Optional story/post/job/persona
- * context must be the reporter's own work; the database policy checks
+ * context must be the reporter's own work (a reported voice must be in
+ * the reporter's account; reports about other people's public content
+ * can be sent as general reports with details); the database policy checks
  * the same thing again. Blocked and closed accounts may still report:
  * this is one of their appeal routes, so there is deliberately no
  * account-status check here.
@@ -85,6 +87,7 @@ export async function createSafetyReport(
   const scheduledPostId = optionalId(formData, "scheduledPostId");
   const jobId = optionalId(formData, "jobId");
   const personaId = optionalId(formData, "personaId");
+  const voiceId = optionalId(formData, "voiceId");
 
   const fieldErrors: Record<string, string> = {};
   if (!category) fieldErrors.category = "Choose what kind of problem this is.";
@@ -94,7 +97,8 @@ export async function createSafetyReport(
     storyPlanId === "invalid" ||
     scheduledPostId === "invalid" ||
     jobId === "invalid" ||
-    personaId === "invalid"
+    personaId === "invalid" ||
+    voiceId === "invalid"
   ) {
     return { error: NOT_FOUND };
   }
@@ -102,12 +106,13 @@ export async function createSafetyReport(
 
   const supabase = await createClient();
   const contextChecks: Array<
-    ["story_plans" | "scheduled_posts" | "jobs" | "personas", string | null]
+    ["story_plans" | "scheduled_posts" | "jobs" | "personas" | "voices", string | null]
   > = [
     ["story_plans", storyPlanId],
     ["scheduled_posts", scheduledPostId],
     ["jobs", jobId],
     ["personas", personaId],
+    ["voices", voiceId],
   ];
   for (const [table, id] of contextChecks) {
     if (id && !(await ownsRow(supabase, table, id, viewer.id))) {
@@ -115,7 +120,7 @@ export async function createSafetyReport(
     }
   }
 
-  const hasContext = Boolean(storyPlanId || scheduledPostId || jobId || personaId);
+  const hasContext = Boolean(storyPlanId || scheduledPostId || jobId || personaId || voiceId);
   // Story/job context columns arrive with migration 0011; only send them
   // when used, so a plain report still works before it is run.
   const { error } = await supabase.from("safety_reports").insert({
@@ -127,6 +132,7 @@ export async function createSafetyReport(
     scheduled_post_id: scheduledPostId,
     ...(storyPlanId ? { story_plan_id: storyPlanId } : {}),
     ...(jobId ? { job_id: jobId } : {}),
+    ...(voiceId ? { voice_id: voiceId } : {}),
     reason_code: category,
     details,
   });

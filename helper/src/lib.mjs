@@ -59,7 +59,21 @@ const STRUCTURED_KEYS = new Set(["cast", "voice", "scenePlan"]);
 const ID_KEYS = ["referenceFileId", "sourceFileId", "inputFileId"];
 const CAST_FIELDS = { name: 80, role: 80, description: 500 };
 const CAST_ID_FIELDS = ["referenceFileId", "characterId", "personaId"];
-const VOICE_FIELDS = { description: 500 };
+const VOICE_FIELDS = { description: 500, voiceName: 80 };
+// Ready-voice catalog codes; keep in step with lib/generation/catalog.ts.
+const PRESET_VOICE_CODES = new Set([
+  "calm-narrator", "warm-storyteller", "young-woman", "deep-man",
+  "book-trailer", "faceless-animation", "cartoon-character",
+  "energetic-creator",
+]);
+// Designed-voice choices; age feel is adult only.
+const VOICE_DESIGN_OPTIONS = {
+  presentation: new Set(["woman", "man", "neutral"]),
+  ageFeel: new Set(["young_adult", "adult", "mature_adult"]),
+  tone: new Set(["calm", "warm", "happy", "serious", "cinematic", "playful", "scary", "energetic"]),
+  speed: new Set(["slow", "natural", "fast"]),
+  strength: new Set(["soft", "natural", "strong"]),
+};
 const SCENE_FIELDS = { title: 120, transition: 80, voiceText: MAX_TEXT_CHARS };
 
 export class HelperError extends Error {
@@ -186,7 +200,8 @@ function validateCast(raw) {
 function validateVoice(raw) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw bad("Voice must be an object.");
   const allowed = new Set([
-    "mode", "voiceId", "text", "language", "consentConfirmed", "consent", "hasConsent",
+    "mode", "voiceId", "presetCode", "design", "text", "language",
+    "consentConfirmed", "consent", "hasConsent",
     ...Object.keys(VOICE_FIELDS),
   ]);
   if (Object.keys(raw).some((key) => !allowed.has(key))) {
@@ -196,6 +211,38 @@ function validateVoice(raw) {
   if (!VOICE_MODES.has(mode)) throw bad("Voice mode must be none, preset, designed or cloned.");
   const voice = { mode };
   if (raw.voiceId != null) voice.voiceId = cleanId(raw.voiceId, "voice voiceId");
+  if (raw.presetCode != null) {
+    if (!PRESET_VOICE_CODES.has(raw.presetCode)) {
+      throw bad("That ready voice is not in the ReelWright voice list.");
+    }
+    voice.presetCode = raw.presetCode;
+  }
+  if (mode === "preset" && !voice.presetCode) {
+    throw bad("A ready voice needs a presetCode from the ReelWright voice list.");
+  }
+  if (mode !== "preset" && voice.presetCode) {
+    throw bad("Only a ready voice can carry a presetCode.");
+  }
+  if (raw.design != null) {
+    if (typeof raw.design !== "object" || Array.isArray(raw.design)) {
+      throw bad("Designed voice fields must be an object.");
+    }
+    const design = {};
+    for (const key of Object.keys(raw.design)) {
+      if (!(key in VOICE_DESIGN_OPTIONS) && key !== "accent") {
+        throw bad("Designed voice has fields ReelWright does not allow.");
+      }
+    }
+    for (const [field, options] of Object.entries(VOICE_DESIGN_OPTIONS)) {
+      const value = raw.design[field];
+      if (value != null) {
+        if (!options.has(value)) throw bad(`Designed voice ${field} is not an allowed choice.`);
+        design[field] = value;
+      }
+    }
+    if (raw.design.accent != null) design.accent = cleanText(raw.design.accent, "voice accent", 60);
+    if (Object.keys(design).length > 0) voice.design = design;
+  }
   if (raw.text != null) voice.text = cleanText(raw.text, "voice text", MAX_TEXT_CHARS);
   if (raw.language != null) {
     const language = cleanText(raw.language, "voice language", 16);
@@ -378,6 +425,8 @@ export function normalizeBlanks(rawInput) {
     blanks.voice = JSON.stringify(voice);
     blanks.voiceMode = voice.mode;
     if (voice.voiceId) blanks.voiceId = voice.voiceId;
+    if (voice.presetCode) blanks.voicePresetCode = voice.presetCode;
+    if (voice.design) blanks.voiceDesign = JSON.stringify(voice.design);
     if (voice.text) blanks.voiceText = voice.text;
     if (voice.language) blanks.voiceLanguage = voice.language;
   }

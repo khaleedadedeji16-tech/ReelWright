@@ -26,6 +26,7 @@ export type SafetyReportContext = {
   scheduledPostId?: string | null;
   jobId?: string | null;
   personaId?: string | null;
+  voiceId?: string | null;
 };
 
 /**
@@ -36,15 +37,17 @@ export type SafetyReportContext = {
 export function SafetyReportForm({
   role,
   context = {},
+  defaultCategory = "other",
 }: {
   role: "author" | "creator" | "fanvue";
   context?: SafetyReportContext;
+  defaultCategory?: ReportCategory;
 }) {
   const [state, formAction, pending] = useActionState(
     createSafetyReport,
     initialState,
   );
-  const [category, setCategory] = useState<ReportCategory>("other");
+  const [category, setCategory] = useState<ReportCategory>(defaultCategory);
   const [details, setDetails] = useState("");
 
   // Send the form ourselves so controlled choices are not cleared when
@@ -82,6 +85,9 @@ export function SafetyReportForm({
       {context.jobId ? <input type="hidden" name="jobId" value={context.jobId} /> : null}
       {context.personaId ? (
         <input type="hidden" name="personaId" value={context.personaId} />
+      ) : null}
+      {context.voiceId ? (
+        <input type="hidden" name="voiceId" value={context.voiceId} />
       ) : null}
       <Select
         label="What kind of problem is this?"

@@ -106,7 +106,21 @@ STRUCTURED_KEYS = {"cast", "voice", "scenePlan"}
 ID_KEYS = {"referenceFileId", "sourceFileId", "inputFileId"}
 CAST_FIELDS = {"name": 80, "role": 80, "description": 500}
 CAST_ID_FIELDS = ("referenceFileId", "characterId", "personaId")
-VOICE_FIELDS = {"description": 500}
+VOICE_FIELDS = {"description": 500, "voiceName": 80}
+# Ready-voice catalog codes; keep in step with lib/generation/catalog.ts.
+PRESET_VOICE_CODES = {
+    "calm-narrator", "warm-storyteller", "young-woman", "deep-man",
+    "book-trailer", "faceless-animation", "cartoon-character",
+    "energetic-creator",
+}
+# Designed-voice choices; age feel is adult only.
+VOICE_DESIGN_OPTIONS = {
+    "presentation": {"woman", "man", "neutral"},
+    "ageFeel": {"young_adult", "adult", "mature_adult"},
+    "tone": {"calm", "warm", "happy", "serious", "cinematic", "playful", "scary", "energetic"},
+    "speed": {"slow", "natural", "fast"},
+    "strength": {"soft", "natural", "strong"},
+}
 SCENE_FIELDS = {"title": 120, "transition": 80, "voiceText": MAX_TEXT_CHARS}
 
 
@@ -178,7 +192,10 @@ def _validate_cast(raw: object) -> list:
 def _validate_voice(raw: object) -> dict:
     if not isinstance(raw, dict):
         raise _bad("Voice must be an object.")
-    allowed = {"mode", "voiceId", "text", "language", "consentConfirmed", "consent", "hasConsent"}
+    allowed = {
+        "mode", "voiceId", "presetCode", "design", "text", "language",
+        "consentConfirmed", "consent", "hasConsent",
+    }
     unknown = set(raw) - allowed - set(VOICE_FIELDS)
     if unknown:
         raise _bad("Voice has fields ReelWright does not allow.")
@@ -188,6 +205,33 @@ def _validate_voice(raw: object) -> dict:
     voice: dict = {"mode": mode}
     if raw.get("voiceId") is not None:
         voice["voiceId"] = _clean_id(raw["voiceId"], "voice voiceId")
+    if raw.get("presetCode") is not None:
+        preset = raw["presetCode"]
+        if preset not in PRESET_VOICE_CODES:
+            raise _bad("That ready voice is not in the ReelWright voice list.")
+        voice["presetCode"] = preset
+    if mode == "preset" and not voice.get("presetCode"):
+        raise _bad("A ready voice needs a presetCode from the ReelWright voice list.")
+    if mode != "preset" and voice.get("presetCode"):
+        raise _bad("Only a ready voice can carry a presetCode.")
+    if raw.get("design") is not None:
+        design_raw = raw["design"]
+        if not isinstance(design_raw, dict):
+            raise _bad("Designed voice fields must be an object.")
+        unknown_design = set(design_raw) - set(VOICE_DESIGN_OPTIONS) - {"accent"}
+        if unknown_design:
+            raise _bad("Designed voice has fields ReelWright does not allow.")
+        design: dict = {}
+        for field, options in VOICE_DESIGN_OPTIONS.items():
+            value = design_raw.get(field)
+            if value is not None:
+                if value not in options:
+                    raise _bad(f"Designed voice {field} is not an allowed choice.")
+                design[field] = value
+        if design_raw.get("accent") is not None:
+            design["accent"] = _clean_text(design_raw["accent"], "voice accent", 60)
+        if design:
+            voice["design"] = design
     if raw.get("text") is not None:
         voice["text"] = _clean_text(raw["text"], "voice text", MAX_TEXT_CHARS)
     if raw.get("language") is not None:
@@ -354,6 +398,10 @@ def normalize_blanks(raw_input: object) -> dict:
         blanks["voiceMode"] = voice["mode"]
         if voice.get("voiceId"):
             blanks["voiceId"] = voice["voiceId"]
+        if voice.get("presetCode"):
+            blanks["voicePresetCode"] = voice["presetCode"]
+        if voice.get("design"):
+            blanks["voiceDesign"] = json.dumps(voice["design"], separators=(",", ":"))
         if voice.get("text"):
             blanks["voiceText"] = voice["text"]
         if voice.get("language"):

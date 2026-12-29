@@ -86,7 +86,7 @@ def generation_input(**overrides):
         ],
         "voice": {
             "mode": "preset",
-            "voiceId": "preset-storyteller-1",
+            "presetCode": "warm-storyteller",
             "text": "Some doors only open once.",
             "language": "en-GB",
         },
@@ -110,6 +110,7 @@ class GenerationBlanksTests(unittest.TestCase):
         self.assertEqual(blanks["castCount"], 2)
         self.assertIn('"name":"Ada"', blanks["cast"])
         self.assertEqual(blanks["voiceMode"], "preset")
+        self.assertEqual(blanks["voicePresetCode"], "warm-storyteller")
         self.assertEqual(blanks["voiceText"], "Some doors only open once.")
         self.assertEqual(blanks["voiceLanguage"], "en-GB")
         self.assertEqual(blanks["sceneCount"], 6)
@@ -150,6 +151,10 @@ class GenerationBlanksTests(unittest.TestCase):
             generation_input(voice={"mode": "cloned", "voiceId": "v1", "text": "Hi"}),
             generation_input(voice={"mode": "preset", "text": "x" * 4001}),
             generation_input(voice={"mode": "preset", "language": "english!"}),
+            generation_input(voice={"mode": "preset", "presetCode": "celebrity-voice", "text": "Hi"}),
+            generation_input(voice={"mode": "preset", "text": "Hi"}),
+            generation_input(voice={"mode": "designed", "text": "Hi",
+                                    "design": {"ageFeel": "child"}}),
             generation_input(scenePlan=[{"prompt": "x", "durationSeconds": 16}] * 4),
             generation_input(scenePlan=[{"prompt": "x", "durationSeconds": 5}] * 37,
                              durationSeconds=180, maxDurationSeconds=180),
@@ -175,9 +180,13 @@ class GenerationBlanksTests(unittest.TestCase):
         self.assertIn('"consentConfirmed":true', blanks["voice"])
         blanks = worker.normalize_blanks(
             generation_input(voice={"mode": "designed", "description": "Warm storyteller",
-                                    "text": "Hello"})
+                                    "text": "Hello",
+                                    "design": {"presentation": "woman", "ageFeel": "adult",
+                                               "tone": "warm", "speed": "slow",
+                                               "strength": "soft", "accent": "British"}})
         )
         self.assertEqual(blanks["voiceMode"], "designed")
+        self.assertIn('"ageFeel":"adult"', blanks["voiceDesign"])
 
     def test_story_job_rules_unchanged(self):
         blanks = worker.normalize_blanks({"scenePrompt": "Dawn", "lengthSeconds": 15})

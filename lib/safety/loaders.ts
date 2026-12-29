@@ -190,3 +190,86 @@ export async function loadAccountSafetyList(
     })),
   };
 }
+
+export type VoiceSafetyRow = {
+  id: string;
+  userId: string;
+  ownerName: string | null;
+  ownerRole: string | null;
+  name: string;
+  kind: string;
+  status: string;
+  ownershipBasis: string;
+  language: string | null;
+  consentAttestedAt: string | null;
+  blockedReason: string | null;
+  blockedAt: string | null;
+  createdAt: string;
+};
+
+export type VoiceSafetyData = {
+  state: SafetyLoadState;
+  voices: VoiceSafetyRow[];
+  capped: boolean;
+};
+
+/**
+ * Designed/cloned voices for block/unblock decisions. Needs migrations
+ * 0013 + 0014; before that this section shows setup-needed. Sample files
+ * and provider ids are never selected here.
+ */
+export async function loadVoiceSafetyList(
+  viewer: Viewer,
+): Promise<VoiceSafetyData> {
+  assertAdmin(viewer);
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("voices")
+    .select(
+      "id, user_id, name, kind, status, ownership_basis, language, consent_attested_at, blocked_reason, blocked_at, created_at",
+    )
+    .neq("status", "deleted")
+    .order("created_at", { ascending: false })
+    .limit(LIMIT);
+  if (error || !data) {
+    logLoadError("voice safety list", error);
+    return { state: classify(error), voices: [], capped: false };
+  }
+  const ownerIds = [...new Set(data.map((voice) => voice.user_id))];
+  const owners = new Map<string, { displayName: string | null; role: string | null }>();
+  if (ownerIds.length > 0) {
+    const { data: profiles, error: profileError } = await supabase
+      .from("profiles")
+      .select("id, display_name, role")
+      .in("id", ownerIds.slice(0, LIMIT));
+    if (profileError) logLoadError("voice owners", profileError);
+    for (const profile of profiles ?? []) {
+      owners.set(profile.id, { displayName: profile.display_name, role: profile.role });
+    }
+  }
+  const rows = data.map((voice) => {
+    const owner = owners.get(voice.user_id);
+    return {
+      id: voice.id,
+      userId: voice.user_id,
+      ownerName: owner?.displayName ?? null,
+      ownerRole: owner?.role ?? null,
+      name: voice.name,
+      kind: voice.kind,
+      status: voice.status,
+      ownershipBasis: voice.ownership_basis,
+      language: voice.language,
+      consentAttestedAt: voice.consent_attested_at,
+      blockedReason: voice.blocked_reason,
+      blockedAt: voice.blocked_at,
+      createdAt: voice.created_at,
+    };
+  });
+  // Blocked voices first, then cloned voices, then the rest.
+  rows.sort((a, b) => {
+    const rank = (row: VoiceSafetyRow) =>
+      row.status === "disabled" ? 0 : row.kind === "cloned" ? 1 : 2;
+    return rank(a) - rank(b);
+  });
+  return { state: "ok", voices: rows, capped: data.length >= LIMIT };
+}

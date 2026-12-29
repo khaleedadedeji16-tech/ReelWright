@@ -603,6 +603,7 @@ export type Database = {
           source_description: string | null;
           voice_id: string | null;
           voice_mode: string;
+          voice_preset_code: string | null;
           voice_text: string | null;
           workflow_template_id: string | null;
           recipe_key: string | null;
@@ -636,6 +637,7 @@ export type Database = {
           source_description?: string | null;
           voice_id?: string | null;
           voice_mode?: string;
+          voice_preset_code?: string | null;
           voice_text?: string | null;
           workflow_template_id?: string | null;
           recipe_key?: string | null;
@@ -669,6 +671,7 @@ export type Database = {
           source_description?: string | null;
           voice_id?: string | null;
           voice_mode?: string;
+          voice_preset_code?: string | null;
           voice_text?: string | null;
           workflow_template_id?: string | null;
           recipe_key?: string | null;
@@ -1791,6 +1794,7 @@ export type Database = {
           post_target_id: string | null;
           story_plan_id: string | null;
           job_id: string | null;
+          voice_id: string | null;
           reason_code: string;
           details: string | null;
           status: Database["public"]["Enums"]["safety_report_status"];
@@ -1812,6 +1816,7 @@ export type Database = {
           post_target_id?: string | null;
           story_plan_id?: string | null;
           job_id?: string | null;
+          voice_id?: string | null;
           reason_code: string;
           details?: string | null;
           status?: Database["public"]["Enums"]["safety_report_status"];
@@ -1833,6 +1838,7 @@ export type Database = {
           post_target_id?: string | null;
           story_plan_id?: string | null;
           job_id?: string | null;
+          voice_id?: string | null;
           reason_code?: string;
           details?: string | null;
           status?: Database["public"]["Enums"]["safety_report_status"];
@@ -1891,6 +1897,13 @@ export type Database = {
             columns: ["story_plan_id"];
             isOneToOne: false;
             referencedRelation: "story_plans";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "safety_reports_voice_id_fkey";
+            columns: ["voice_id"];
+            isOneToOne: false;
+            referencedRelation: "voices";
             referencedColumns: ["id"];
           },
         ];
@@ -2500,6 +2513,16 @@ export type Database = {
           sample_metadata: Json;
           provider: string | null;
           provider_voice_id: string | null;
+          preset_code: string | null;
+          designed_presentation: string | null;
+          designed_age_feel: string | null;
+          designed_tone: string | null;
+          designed_speed: string | null;
+          designed_strength: string | null;
+          designed_accent: string | null;
+          blocked_reason: string | null;
+          blocked_at: string | null;
+          blocked_by: string | null;
           deleted_at: string | null;
           created_at: string;
           updated_at: string;
@@ -2519,6 +2542,16 @@ export type Database = {
           sample_metadata?: Json;
           provider?: string | null;
           provider_voice_id?: string | null;
+          preset_code?: string | null;
+          designed_presentation?: string | null;
+          designed_age_feel?: string | null;
+          designed_tone?: string | null;
+          designed_speed?: string | null;
+          designed_strength?: string | null;
+          designed_accent?: string | null;
+          blocked_reason?: string | null;
+          blocked_at?: string | null;
+          blocked_by?: string | null;
           deleted_at?: string | null;
           created_at?: string;
           updated_at?: string;
@@ -2538,11 +2571,28 @@ export type Database = {
           sample_metadata?: Json;
           provider?: string | null;
           provider_voice_id?: string | null;
+          preset_code?: string | null;
+          designed_presentation?: string | null;
+          designed_age_feel?: string | null;
+          designed_tone?: string | null;
+          designed_speed?: string | null;
+          designed_strength?: string | null;
+          designed_accent?: string | null;
+          blocked_reason?: string | null;
+          blocked_at?: string | null;
+          blocked_by?: string | null;
           deleted_at?: string | null;
           created_at?: string;
           updated_at?: string;
         };
         Relationships: [
+          {
+            foreignKeyName: "voices_blocked_by_fkey";
+            columns: ["blocked_by"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
           {
             foreignKeyName: "voices_sample_file_id_fkey";
             columns: ["sample_file_id"];
