@@ -1,0 +1,148 @@
+{
+  "job": {
+    "attemptCount": 1,
+    "id": "22222222-3333-4444-8555-666666666666",
+    "idempotencyKey": "mock-generation-job",
+    "input": {
+      "aspect": "16:9",
+      "cast": [
+        {
+          "characterId": "char-ada-1",
+          "name": "Ada",
+          "role": "hero"
+        },
+        {
+          "name": "Ben",
+          "referenceFileId": "file-ben-ref-1",
+          "role": "friend"
+        }
+      ],
+      "durationSeconds": 60,
+      "maxDurationSeconds": 60,
+      "mode": "text_to_video",
+      "negativePrompt": "blurry, deformed hands, watermark",
+      "positivePrompt": "Ada and Ben relight a lighthouse in a storm, cinematic",
+      "scenePlan": [
+        {
+          "durationSeconds": 10,
+          "prompt": "Ada opens the lighthouse door at dawn",
+          "voiceText": "Some doors only open once."
+        },
+        {
+          "durationSeconds": 10,
+          "prompt": "Ben carries the lantern up the spiral stairs",
+          "voiceText": "She had waited ten years for this light."
+        },
+        {
+          "durationSeconds": 10,
+          "prompt": "Storm waves crash below the tower",
+          "voiceText": "The sea was not going to wait."
+        },
+        {
+          "durationSeconds": 10,
+          "prompt": "Ada and Ben fit the great lens together",
+          "voiceText": "Two hands, one promise."
+        },
+        {
+          "durationSeconds": 10,
+          "prompt": "The lamp flares to life over the harbour",
+          "voiceText": "And then, light."
+        },
+        {
+          "durationSeconds": 10,
+          "prompt": "A small boat turns safely toward home",
+          "voiceText": "Home was possible again."
+        }
+      ],
+      "seed": 7,
+      "style": "cinematic, warm light",
+      "voice": {
+        "language": "en-GB",
+        "mode": "preset",
+        "text": "Some doors only open once.",
+        "voiceId": "preset-storyteller-1"
+      }
+    },
+    "kind": "generation",
+    "leaseExpiresAt": null,
+    "maxAttempts": 3,
+    "recipeVersion": 1,
+    "storyDayId": null,
+    "workflowSnapshot": {
+      "inputMap": {
+        "cast": {
+          "input": "text",
+          "nodeId": "8"
+        },
+        "negativePrompt": {
+          "input": "text",
+          "nodeId": "7"
+        },
+        "positivePrompt": {
+          "input": "text",
+          "nodeId": "6"
+        },
+        "scenePlan": {
+          "input": "text",
+          "nodeId": "10"
+        },
+        "voiceText": {
+          "input": "text",
+          "nodeId": "11"
+        }
+      },
+      "kind": "generation",
+      "modelManifest": {
+        "manifestVersion": 1,
+        "models": []
+      },
+      "recipeKey": "generation-text-to-video",
+      "recipeName": "Generation \u2014 text to video (mock, not a real recipe)",
+      "recipeVersion": 1,
+      "workflow": {
+        "comfyui": {
+          "prompt": {
+            "10": {
+              "class_type": "CLIPTextEncode",
+              "inputs": {
+                "text": ""
+              }
+            },
+            "11": {
+              "class_type": "CLIPTextEncode",
+              "inputs": {
+                "text": ""
+              }
+            },
+            "6": {
+              "class_type": "CLIPTextEncode",
+              "inputs": {
+                "text": ""
+              }
+            },
+            "7": {
+              "class_type": "CLIPTextEncode",
+              "inputs": {
+                "text": ""
+              }
+            },
+            "8": {
+              "class_type": "CLIPTextEncode",
+              "inputs": {
+                "text": ""
+              }
+            },
+            "9": {
+              "class_type": "SaveVideo",
+              "inputs": {
+                "filename_prefix": "reelwright/generation"
+              }
+            }
+          }
+        }
+      }
+    },
+    "workflowTemplateId": null
+  },
+  "ok": true
+}

@@ -29,12 +29,26 @@ works for local testing)::
 
 ``input`` may use the story-job field names ReelWright already freezes
 (scenePrompt, voiceoverText, hook, ...) or the recipe blank names
-(scene, voiceover, hook, aspect, length, seed, characterImage).
+(scene, voiceover, hook, aspect, length, seed, characterImage). Story jobs
+(no ``mode``) keep the old rules: length 3-15 seconds.
+
+Generation jobs add ``mode`` (text_to_image, image_to_image,
+text_to_video, image_to_video, video_to_video) plus positivePrompt,
+negativePrompt, style, durationSeconds (up to 180, never above the
+``maxDurationSeconds`` plan cap ReelWright sends: 10 Free / 60 Starter /
+180 Pro, 0 = mode not allowed), a cast list (max 6), a voice object
+(none/preset/designed/cloned; cloned needs consentConfirmed) and, for long
+videos, a scenePlan (max 36 chunks of 15 seconds or less, adding up to
+about the full duration). See recipes/generation/. Cast/voice/scenePlan
+are validated, then handed to the workflow as JSON-text blanks (plus simple
+voiceMode/voiceText/... blanks) so inputMap values stay simple. Nothing in
+the payload is ever executed as code or a shell command.
 """
 
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import sys
@@ -45,23 +59,55 @@ import uuid
 
 MAX_PAYLOAD_BYTES = 512_000
 MAX_TEXT_CHARS = 4_000
+MAX_NEGATIVE_CHARS = 2_000
+MAX_STYLE_CHARS = 120
+MAX_CAST = 6
+MAX_SCENE_CHUNKS = 36
+MAX_CHUNK_SECONDS = 15
+MAX_DURATION_SECONDS = 180
+LEGACY_MAX_LENGTH_SECONDS = 15
 DEFAULT_COMFYUI_URL = "http://127.0.0.1:8188"
 DEFAULT_TIMEOUT_SECONDS = 600
 MAX_TIMEOUT_SECONDS = 1_800
 POLL_INTERVAL_SECONDS = 2.0
 
-ASPECTS = {"9:16", "1:1", "16:9"}
+ASPECTS = {"9:16", "1:1", "16:9", "4:5", "3:4", "21:9"}
+MODES = {"text_to_image", "image_to_image", "text_to_video", "image_to_video", "video_to_video"}
+IMAGE_MODES = {"text_to_image", "image_to_image"}
+VOICE_MODES = {"none", "preset", "designed", "cloned"}
 PLACEHOLDER_RE = re.compile(r"todo|placeholder|replace[_-]?me", re.IGNORECASE)
 NODE_ID_RE = re.compile(r"^\d{1,6}$")
 FILENAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._ -]*$")
+# ReelWright ids only: never a URL, path or shell fragment.
+ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
+LANGUAGE_RE = re.compile(r"^[a-z]{2,3}(-[A-Za-z]{2,4})?$")
+CONTROL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 
-# ReelWright story-job input names -> Recipe 1 blank names.
+# ReelWright story-job / generation input names -> blank names.
 INPUT_ALIASES = {
     "scenePrompt": "scene",
     "voiceoverText": "voiceover",
     "character_image": "characterImage",
     "lengthSeconds": "length",
+    "generationMode": "mode",
+    "positive_prompt": "positivePrompt",
+    "negative_prompt": "negativePrompt",
+    "duration_seconds": "durationSeconds",
+    "duration": "durationSeconds",
+    "max_duration_seconds": "maxDurationSeconds",
+    "scene_plan": "scenePlan",
+    "reference_file_id": "referenceFileId",
+    "source_file_id": "sourceFileId",
 }
+
+# Structured blanks: validated as objects/lists, never passed through raw.
+STRUCTURED_KEYS = {"cast", "voice", "scenePlan"}
+# Id blanks that must be plain ReelWright ids, never URLs or paths.
+ID_KEYS = {"referenceFileId", "sourceFileId", "inputFileId"}
+CAST_FIELDS = {"name": 80, "role": 80, "description": 500}
+CAST_ID_FIELDS = ("referenceFileId", "characterId", "personaId")
+VOICE_FIELDS = {"description": 500}
+SCENE_FIELDS = {"title": 120, "transition": 80, "voiceText": MAX_TEXT_CHARS}
 
 
 class JobError(Exception):
@@ -77,36 +123,245 @@ def _is_placeholder(value: object) -> bool:
     return not isinstance(value, str) or not value.strip() or bool(PLACEHOLDER_RE.search(value))
 
 
+def _bad(message: str) -> JobError:
+    return JobError("bad_input", message)
+
+
+def _clean_text(value: object, label: str, max_chars: int) -> str:
+    if not isinstance(value, str):
+        raise _bad(f"Input '{label}' must be text.")
+    text = value.strip()
+    if len(text) > max_chars:
+        raise _bad(f"Input '{label}' is too long.")
+    if CONTROL_RE.search(text):
+        raise _bad(f"Input '{label}' has characters that are not allowed.")
+    return text
+
+
+def _clean_id(value: object, label: str) -> str:
+    if not isinstance(value, str) or not ID_RE.match(value.strip()):
+        raise _bad(f"Input '{label}' must be a plain ReelWright id, not a link or file path.")
+    return value.strip()
+
+
+def _clean_number(value: object, label: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        raise _bad(f"Input '{label}' must be a number.")
+    return value
+
+
+def _validate_cast(raw: object) -> list:
+    if not isinstance(raw, list):
+        raise _bad("Cast must be a list of characters.")
+    if len(raw) > MAX_CAST:
+        raise _bad(f"A job can have at most {MAX_CAST} characters in its cast.")
+    cast = []
+    for entry in raw:
+        if not isinstance(entry, dict):
+            raise _bad("Each cast character must be an object with a name or id.")
+        unknown = set(entry) - set(CAST_FIELDS) - set(CAST_ID_FIELDS)
+        if unknown:
+            raise _bad("A cast character has fields ReelWright does not allow.")
+        clean: dict = {}
+        for field, cap in CAST_FIELDS.items():
+            if entry.get(field) is not None:
+                clean[field] = _clean_text(entry[field], f"cast {field}", cap)
+        for field in CAST_ID_FIELDS:
+            if entry.get(field) is not None:
+                clean[field] = _clean_id(entry[field], f"cast {field}")
+        if not clean.get("name") and not any(clean.get(field) for field in CAST_ID_FIELDS):
+            raise _bad("Each cast character needs a name or a character/persona/reference id.")
+        cast.append(clean)
+    return cast
+
+
+def _validate_voice(raw: object) -> dict:
+    if not isinstance(raw, dict):
+        raise _bad("Voice must be an object.")
+    allowed = {"mode", "voiceId", "text", "language", "consentConfirmed", "consent", "hasConsent"}
+    unknown = set(raw) - allowed - set(VOICE_FIELDS)
+    if unknown:
+        raise _bad("Voice has fields ReelWright does not allow.")
+    mode = raw.get("mode", "none")
+    if mode not in VOICE_MODES:
+        raise _bad("Voice mode must be none, preset, designed or cloned.")
+    voice: dict = {"mode": mode}
+    if raw.get("voiceId") is not None:
+        voice["voiceId"] = _clean_id(raw["voiceId"], "voice voiceId")
+    if raw.get("text") is not None:
+        voice["text"] = _clean_text(raw["text"], "voice text", MAX_TEXT_CHARS)
+    if raw.get("language") is not None:
+        language = _clean_text(raw["language"], "voice language", 16)
+        if language and not LANGUAGE_RE.match(language):
+            raise _bad("Voice language must be a short code like en or en-GB.")
+        voice["language"] = language
+    for field, cap in VOICE_FIELDS.items():
+        if raw.get(field) is not None:
+            voice[field] = _clean_text(raw[field], f"voice {field}", cap)
+    consent = any(raw.get(key) is True for key in ("consentConfirmed", "consent", "hasConsent"))
+    if consent:
+        voice["consentConfirmed"] = True
+    if mode == "cloned" and not consent:
+        # Consent foundation: a copied voice only ever runs with the voice
+        # owner's recorded yes, which ReelWright sends as consentConfirmed.
+        raise _bad("A cloned voice needs the voice owner's consent before it can be used.")
+    return voice
+
+
+def _validate_scene_plan(raw: object) -> list:
+    if not isinstance(raw, list) or not raw:
+        raise _bad("Scene plan must be a list of short scenes.")
+    if len(raw) > MAX_SCENE_CHUNKS:
+        raise _bad(f"A scene plan can have at most {MAX_SCENE_CHUNKS} scenes.")
+    plan = []
+    for entry in raw:
+        if not isinstance(entry, dict):
+            raise _bad("Each scene in the scene plan must be an object.")
+        allowed = {"prompt", "scenePrompt", "positivePrompt", "durationSeconds", "duration", "length"}
+        unknown = set(entry) - allowed - set(SCENE_FIELDS)
+        if unknown:
+            raise _bad("A scene in the scene plan has fields ReelWright does not allow.")
+        prompt_raw = entry.get("prompt", entry.get("scenePrompt", entry.get("positivePrompt")))
+        prompt = _clean_text(prompt_raw, "scene prompt", MAX_TEXT_CHARS) if prompt_raw is not None else ""
+        if not prompt:
+            raise _bad("Each scene in the scene plan needs prompt words.")
+        duration_raw = entry.get("durationSeconds", entry.get("duration", entry.get("length")))
+        if duration_raw is None:
+            raise _bad("Each scene in the scene plan needs a durationSeconds length.")
+        duration = _clean_number(duration_raw, "scene durationSeconds")
+        if not (0 < float(duration) <= MAX_CHUNK_SECONDS):
+            raise _bad(f"Each scene must be {MAX_CHUNK_SECONDS} seconds or less.")
+        clean: dict = {"prompt": prompt, "durationSeconds": duration}
+        for field, cap in SCENE_FIELDS.items():
+            if entry.get(field) is not None:
+                clean[field] = _clean_text(entry[field], f"scene {field}", cap)
+        plan.append(clean)
+    return plan
+
+
 def normalize_blanks(raw_input: object) -> dict:
-    """Validate job input blanks; return a clean dict keyed by blank name."""
+    """Validate job input blanks; return a clean dict keyed by blank name.
+
+    Backward compatible: a story job (no ``mode``) keeps scene words and a
+    3-15 second length. A generation job (with ``mode``) may run up to 180
+    seconds, never above ``maxDurationSeconds`` when ReelWright sends it.
+    """
     if not isinstance(raw_input, dict):
-        raise JobError("bad_input", "Job input must be an object of simple blanks.")
+        raise _bad("Job input must be an object of simple blanks.")
+    try:
+        if len(json.dumps(raw_input)) > MAX_PAYLOAD_BYTES:
+            raise _bad("This job input is too large.")
+    except (TypeError, ValueError):
+        raise _bad("Job input must be plain JSON data.") from None
+
     blanks: dict = {}
+    structured: dict = {}
     for key, value in raw_input.items():
-        blank_key = INPUT_ALIASES.get(key, key)
-        if isinstance(value, str):
-            if len(value) > MAX_TEXT_CHARS:
-                raise JobError("bad_input", f"Input '{key}' is too long.")
-            blanks[blank_key] = value.strip()
-        elif isinstance(value, (int, float)) and not isinstance(value, bool):
-            blanks[blank_key] = value
-        elif value is None:
+        if not isinstance(key, str):
             continue
-        # Objects/lists/booleans are dropped: blanks are simple values only,
-        # never structures the worker would have to interpret.
+        blank_key = INPUT_ALIASES.get(key, key)
+        if blank_key in STRUCTURED_KEYS:
+            if value is not None:
+                structured[blank_key] = value
+        elif isinstance(value, str):
+            blanks[blank_key] = _clean_text(value, key, MAX_TEXT_CHARS)
+        elif isinstance(value, (int, float)) and not isinstance(value, bool):
+            blanks[blank_key] = _clean_number(value, key)
+        # Other objects/lists/booleans/null are dropped: blanks are simple
+        # values only, never structures the worker would have to interpret.
+
+    mode = blanks.get("mode")
+    if mode is not None and mode not in MODES:
+        raise _bad(
+            "Mode must be text_to_image, image_to_image, text_to_video, "
+            "image_to_video or video_to_video."
+        )
+
+    # Prompt words: scene (story) and positivePrompt (generation) mirror.
+    if not blanks.get("scene") and blanks.get("positivePrompt"):
+        blanks["scene"] = blanks["positivePrompt"]
+    if not blanks.get("positivePrompt") and blanks.get("scene"):
+        blanks["positivePrompt"] = blanks["scene"]
     if not blanks.get("scene"):
-        raise JobError("bad_input", "This job has no scene words.")
+        raise _bad("This job has no scene words.")
+    if blanks.get("negativePrompt") and len(blanks["negativePrompt"]) > MAX_NEGATIVE_CHARS:
+        raise _bad("Input 'negativePrompt' is too long.")
+    if blanks.get("style") and len(blanks["style"]) > MAX_STYLE_CHARS:
+        raise _bad("Input 'style' is too long.")
+    for key in ID_KEYS:
+        if blanks.get(key):
+            blanks[key] = _clean_id(blanks[key], key)
+    character_image = blanks.get("characterImage")
+    if character_image and (".." in character_image or "/" in character_image or "\\" in character_image):
+        raise _bad("Input 'characterImage' must be a plain file name or id, not a path.")
+
     aspect = blanks.get("aspect", "9:16")
     if aspect not in ASPECTS:
-        raise JobError("bad_input", "Aspect must be 9:16, 1:1 or 16:9.")
+        raise _bad("Aspect must be 9:16, 1:1, 16:9, 4:5, 3:4 or 21:9.")
     blanks["aspect"] = aspect
-    length = blanks.get("length", 6)
-    if not isinstance(length, (int, float)) or not (3 <= float(length) <= 15):
-        raise JobError("bad_input", "Length must be between 3 and 15 seconds.")
-    blanks["length"] = length
+
+    # Duration: length (story) and durationSeconds (generation) mirror.
+    if "durationSeconds" not in blanks and "length" in blanks:
+        blanks["durationSeconds"] = blanks["length"]
+    if "length" not in blanks and "durationSeconds" in blanks:
+        blanks["length"] = blanks["durationSeconds"]
+    cap = blanks.get("maxDurationSeconds")
+    if cap is not None:
+        cap = _clean_number(cap, "maxDurationSeconds")
+        if not (0 <= float(cap) <= MAX_DURATION_SECONDS):
+            raise _bad(f"maxDurationSeconds must be between 0 and {MAX_DURATION_SECONDS}.")
+        blanks["maxDurationSeconds"] = cap
+
+    scene_plan = _validate_scene_plan(structured["scenePlan"]) if "scenePlan" in structured else None
+    if scene_plan is not None and "durationSeconds" not in blanks:
+        total = sum(float(chunk["durationSeconds"]) for chunk in scene_plan)
+        blanks["durationSeconds"] = blanks["length"] = total
+
+    is_image = mode in IMAGE_MODES
+    if is_image and "durationSeconds" not in blanks:
+        pass  # Pictures have no length; do not invent one.
+    else:
+        duration = blanks.get("durationSeconds", 6)
+        duration = _clean_number(duration, "durationSeconds")
+        if mode is None:
+            # Story job: the old rule, unchanged, unless a plan cap says less.
+            if not (3 <= float(duration) <= LEGACY_MAX_LENGTH_SECONDS):
+                raise _bad("Length must be between 3 and 15 seconds.")
+        elif not (1 <= float(duration) <= MAX_DURATION_SECONDS):
+            raise _bad(f"Duration must be between 1 and {MAX_DURATION_SECONDS} seconds.")
+        if cap is not None and float(duration) > float(cap):
+            raise _bad("This video is longer than your plan allows.")
+        blanks["durationSeconds"] = blanks["length"] = duration
+
+    if scene_plan is not None:
+        total = sum(float(chunk["durationSeconds"]) for chunk in scene_plan)
+        duration = float(blanks.get("durationSeconds", total))
+        if abs(total - duration) > max(2.0, duration * 0.05):
+            raise _bad("The scene plan lengths do not add up to the video length.")
+        blanks["scenePlan"] = json.dumps(scene_plan, separators=(",", ":"))
+        blanks["sceneCount"] = len(scene_plan)
+
+    if "cast" in structured:
+        cast = _validate_cast(structured["cast"])
+        blanks["cast"] = json.dumps(cast, separators=(",", ":"))
+        blanks["castCount"] = len(cast)
+
+    if "voice" in structured:
+        voice = _validate_voice(structured["voice"])
+        if not voice.get("text") and blanks.get("voiceover"):
+            voice["text"] = blanks["voiceover"]
+        blanks["voice"] = json.dumps(voice, separators=(",", ":"))
+        blanks["voiceMode"] = voice["mode"]
+        if voice.get("voiceId"):
+            blanks["voiceId"] = voice["voiceId"]
+        if voice.get("text"):
+            blanks["voiceText"] = voice["text"]
+        if voice.get("language"):
+            blanks["voiceLanguage"] = voice["language"]
+
     seed = blanks.get("seed", 0)
     if not isinstance(seed, int) or isinstance(seed, bool) or not (0 <= seed <= 2_147_483_647):
-        raise JobError("bad_input", "Seed must be a whole number from 0 to 2147483647.")
+        raise _bad("Seed must be a whole number from 0 to 2147483647.")
     blanks["seed"] = seed
     return blanks
 

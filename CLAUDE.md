@@ -53,7 +53,15 @@ skeleton (`lib/money`, no provider, no card data), safety/Fanvue locks
 and account settings (`lib/safety`, `lib/account`, migration 0011).
 Owner must run migrations 0009, 0010, 0011, then 0012 (chosen plan
 prices: Free $0, Starter $19/month, Pro $39/month) in reelwright-test,
-then `supabase/verify.sql`.
+then `supabase/verify.sql`. Generation Studio scope (owner, 2026-12-29)
+is also built locally: images included on every plan in any offered
+style (text-to-image and image-to-image), video beyond trailers via
+text-to-video/image-to-video/video-to-video (Free text/image-to-video
+max 10s, Starter all modes max 60s, Pro max 180s), multi-character cast
+(cap 6), and preset/designed/cloned voices with consent. Migration
+0013 must be run after 0012, then verify.sql. No generation mode is
+live until its ComfyUI workflow/models are supplied, tested and set
+live; Studio requests wait honestly as waiting_setup until then.
 
 ## Tech stack
 
@@ -97,9 +105,9 @@ app/
   auth/callback/      where email links and Google sign-in come back to
   onboarding/         the role picker, shown once after first login
   (dashboard)/
-    author/           author dashboard, books/, characters/, story-plans/, power/, posts/, results/, help/, ideas/
-    creator/          creator dashboard, characters/, projects/, story-plans/, power/, posts/, results/, help/, ideas/
-    fanvue/           Fanvue dashboard, personas/, story-plans/, power/, posts/, results/, help/, ideas/
+    author/           author dashboard, books/, characters/, story-plans/, studio/, power/, posts/, results/, help/, ideas/
+    creator/          creator dashboard, characters/, projects/, story-plans/, studio/, power/, posts/, results/, help/, ideas/
+    fanvue/           Fanvue dashboard, personas/, story-plans/, studio/, power/, posts/, results/, help/, ideas/
   admin/              admin area
     users/ jobs/ power/ safety/ help/ ideas/ settings/ money/   control room
     recipes/          locked recipe list/edit + test results
@@ -123,9 +131,11 @@ lib/
   support/            Help tickets and ideas (validation/loaders/actions)
   recipes/            Recipe 1 pack definition + pure pack validation
   money/              plans, limits, checkout honesty, webhook verify
+  generation/         Studio catalog/entitlements/validation, loaders, actions
   safety/             account status + Fanvue adult lock checks/actions
   account/            settings page loaders/actions
 recipes/recipe-1/     Recipe 1 pack docs, JSON mirrors, 20-video checklist
+recipes/generation/   per-mode workflow specs, friend handoff checklist, long-video plan
 worker/               RunPod ComfyUI handler skeleton (Python stdlib)
 helper/               PC Helper CLI skeleton (plain Node, zero deps)
   ai-helper/          "Ask Reel" templates, optional provider, actions/loaders
@@ -440,6 +450,25 @@ In `components/dashboard`:
   accounts exists. Webhook verifies a generic HMAC signature and
   applies nothing yet (202 accepted-not-applied). Admin plan edit,
   grant-free-month and cancel-record actions are audit-logged.
+- Generation Studio (`/{role}/studio`, `lib/generation`,
+  `components/dashboard/studio-*.tsx`, migration 0013): shared form for
+  text-to-image/image-to-image (positive+negative prompt, style choice,
+  reference/cast, background/outfit/character edit instruction) and
+  text-to-video/image-to-video/video-to-video (films, faceless
+  animation, book films, Fanvue). Plan entitlements are code by plan
+  code: images every plan/any style; Free video text/image max 10s;
+  Starter all modes max 60s; Pro max 180s. Cast cap 6 saved
+  characters/personas plus named extras. Voice preset/designed/cloned;
+  cloned requires own/licensed basis + consent statement version, can
+  be deleted, sample metadata only until upload/storage exists, no
+  audio blobs in DB. A request queues a job only when a live
+  workflow_template with the exact mode recipe_key
+  (generation-text-to-image etc.) and ready power both exist; otherwise
+  it is saved waiting_setup with plain words. Fanvue public promo and
+  Fanvue-only are separate; Fanvue-only keeps the adult lock. Long
+  video is planned as <=15s scene clips stitched, never one giant
+  generation. Per-mode workflow specs and the exact friend handoff
+  checklist live in `recipes/generation/`.
 - Safety/account (`/{role}/settings`, `/admin/safety`, `lib/safety`,
   `lib/account`, migration 0011): profiles gain account_status
   (active/warned/blocked/closed) + warning/block/close/delete-request
@@ -632,6 +661,15 @@ Generation
   day, PC helper / GPU connection, attempt limits, worker lease
   (owner + expiry), idempotency key, plain `error_code`, recipe version
   and a frozen workflow snapshot.
+- `generation_requests` / `generation_request_cast` (migration 0013) —
+  Studio image/video requests (mode, destination, prompts, style,
+  aspect, duration, plan snapshot, reference/source/voice links,
+  recipe/job links, waiting_setup until workflow+power ready) and up
+  to 6 cast members per request. Users read own; server code writes.
+- `voices` (migration 0013) — preset/designed/cloned voice records.
+  Cloned requires own/licensed ownership + consent attestation/version;
+  sample is a files link + metadata only, never audio in the database.
+  Delete is a status/deleted_at marker by server code.
 - `gpu_connections` — a user's own GPU setup (no secrets), with a display
   name for the connect-power page and admin room. Migration 0010 adds
   `last_error_code` for the plain RunPod test result. `pending`/`error`
@@ -759,6 +797,7 @@ credit wallet when someone signs up.
 | `subscription_plans` | read active plans (admins: everything) |
 | `subscriptions`, `payments`, `refunds` | read own only |
 | `admin_audit_log` | nothing (admins: read only) |
+| `generation_requests`, `generation_request_cast`, `voices` | read own only (server writes, incl. voice delete) |
 | `workflow_templates`, `recipe_test_results` | nothing (admins: everything) |
 | the two `_secrets` tables | nothing |
 
@@ -772,8 +811,8 @@ credit wallet when someone signs up.
   creation and click recording, post-target posting state/attempts/lease/
   errors, PC helper pairing/heartbeat/readiness, help priority and admin
   replies, idea status, AI helper replies/usage, safety decisions, audit
-  rows, subscription/payment/refund writes, and anything touching
-  secrets.
+  rows, subscription/payment/refund writes, generation requests/cast/voices,
+  and anything touching secrets.
 - `createAdminClient()` skips every rule above. Use it only in server
   code, only for those jobs, and always check who the signed-in user is
   first with the normal server client.

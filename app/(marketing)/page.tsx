@@ -6,17 +6,19 @@ import { Badge } from "@/components/ui/badge";
 import { buttonStyles } from "@/components/ui/button";
 import { Logo } from "@/components/ui/logo";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
+import { GENERATION_MODES, planGenerationLines } from "@/lib/generation/catalog";
 import { formatPlanPrice, PLAN_CATALOG } from "@/lib/money/validation";
 
 export const metadata: Metadata = {
-  title: "ReelWright — One character. A 14-day story. Real results.",
+  title: "ReelWright — Images, films and linked stories with your cast.",
   description:
-    "ReelWright helps authors, creators and Fanvue creators plan a linked 14-day short-video story with one consistent character, tracked links, and clear results — using their own RunPod or PC.",
+    "ReelWright helps authors, creators and Fanvue creators make images and videos in any style, turn books and ideas into films and animation with multiple characters, plan linked stories, and measure results — using their own RunPod or PC.",
 };
 
 const navLinks = [
   { href: "#how-it-works", label: "How it works" },
   { href: "#who", label: "Who it is for" },
+  { href: "#studio", label: "Studio" },
   { href: "#features", label: "Features" },
   { href: "#pricing", label: "Pricing" },
   { href: "#safety", label: "Safety" },
@@ -28,22 +30,22 @@ const audiences = [
     badge: "Authors",
     title: "Sell more books",
     goal: "Best number: book sales",
-    body: "Turn your book into a 14-day linked story. The same character returns each day, every post carries its own tracked link to your book page, and you can see which day brought clicks and sales.",
-    points: ["Books and characters in one place", "A story that builds day by day", "Clicks and sales per post"],
+    body: "Make book art, trailers and full film scenes with your whole cast. Turn your book into a linked story where every post carries its own tracked link to your book page, and see which day brought clicks and sales.",
+    points: ["Books and multiple characters", "Images, trailers and book films", "Clicks and sales per post"],
   },
   {
     badge: "Creators",
     title: "Grow without guessing",
     goal: "Best number: new followers",
-    body: "Stop asking “what do I post today?” Plan a series once, make the videos with a locked recipe, check each one, and learn which hooks bring people back.",
-    points: ["One face, one series, daily posts", "Hooks, captions and hashtags", "See your best post clearly"],
+    body: "Make images and faceless animation without animating frame by frame. Plan a series once, create scenes with a cast, check each one, and learn which hooks bring people back.",
+    points: ["Images and animation in any style", "Multiple characters and voices", "See your best post clearly"],
   },
   {
     badge: "Fanvue creators · 18+",
     title: "More paid fans, safely",
     goal: "Best number: new paid fans",
     body: "Public promo posts and Fanvue-only posts live in two separate boxes, and ReelWright says in big words where each post will go. Adult work stays locked until age check and persona approval pass.",
-    points: ["Promo and Fanvue-only kept apart", "Age check and persona approval first", "Clicks to Fanvue, new paid fans"],
+    points: ["Images and video for promo and Fanvue", "Promo and Fanvue-only kept apart", "Age check and persona approval first"],
   },
 ];
 
@@ -53,16 +55,16 @@ const steps = [
     body: "Use your own RunPod account, or your own PC with the ReelWright Helper. You pay for your own computer time, so you control the cost. A green light means tested and ready — saved is never shown as ready.",
   },
   {
-    title: "Add your character",
-    body: "Add your book and character, your creator face, or your Fanvue persona. One consistent character carries the whole story, so viewers recognise day 12 as part of day 1.",
+    title: "Add your cast",
+    body: "Add your book characters, creator cast, or Fanvue persona. ReelWright is not limited to one character: scenes can carry a cast of up to six, kept consistent across clips.",
   },
   {
     title: "Plan 7, 14 or 30 days",
     body: "Each day gets scene words, a hook, a caption and hashtags. Fourteen days is the sweet spot: long enough to build a story, short enough to finish.",
   },
   {
-    title: "Make and check videos",
-    body: "A locked recipe makes each video the same proven way. You watch every finished video and choose: approve, remake, or change the scene. Nothing posts before you approve it.",
+    title: "Make images and videos",
+    body: "Text to image, image to image, text to video, image to video and video to video, in any offered style. Long videos are made as short scenes, checked, then joined. Nothing posts before you approve it.",
   },
   {
     title: "Plan your posts",
@@ -76,8 +78,8 @@ const steps = [
 
 const features = [
   {
-    title: "Locked recipes",
-    body: "One tested ComfyUI recipe, versioned like Recipe 1 and Recipe 2. You fill simple blanks — character, scene, words — and never see the boxes and wires.",
+    title: "Studio: images and films",
+    body: "Images are included on every plan, any style, from words or from a reference image. Video goes beyond trailers into films and faceless animation, with multiple characters and preset, designed or permitted cloned voices.",
   },
   {
     title: "AI helper",
@@ -120,7 +122,11 @@ const faqs = [
   },
   {
     q: "What does it cost?",
-    a: "Free is $0, Starter is $19 per month, and Pro is $39 per month. Your RunPod or PC cost stays yours, because videos run on your own power. Payments are not switched on yet, so there is nothing to pay today.",
+    a: "Free is $0, Starter is $19 per month, and Pro is $39 per month. Images are included on every plan. Free video is text-to-video and image-to-video up to 10 seconds; Starter adds video-to-video up to 1 minute; Pro goes up to 3 minutes. Your RunPod or PC cost stays yours. Payments are not switched on yet.",
+  },
+  {
+    q: "Can I clone a voice?",
+    a: "Only your own voice, or a voice you have written permission to use. ReelWright saves that permission statement with the voice and lets you delete the voice. Celebrity and other-person cloning without permission is not allowed.",
   },
   {
     q: "I am not technical. Can I use this?",
@@ -185,12 +191,12 @@ export default function HomePage() {
           <div className="rw-rise">
             <Badge variant="info">For authors, creators and Fanvue creators</Badge>
             <h1 className="mt-5 font-heading text-4xl font-semibold text-balance sm:text-5xl lg:text-6xl">
-              One character. A 14-day story. <span className="rw-gradient-text">Real results.</span>
+              Your cast. Images and films. <span className="rw-gradient-text">Real results.</span>
             </h1>
             <p className="mt-5 max-w-xl text-lg text-muted">
-              ReelWright turns one consistent character into a linked short-video story — planned
-              day by day, made on your own RunPod or PC, posted with tracked links, and measured by
-              clicks, sales and new fans. Not random clips. A story that sells.
+              ReelWright makes images in any style and videos beyond trailers — book films, faceless
+              animation and Fanvue media with multiple characters and voices — made on your own
+              RunPod or PC, planned as linked stories, and measured by clicks, sales and new fans.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link href="/signup" className={buttonStyles({ className: "px-6 text-base" })}>
@@ -206,7 +212,8 @@ export default function HomePage() {
             <ul className="mt-8 flex flex-col gap-2 text-muted">
               {[
                 "Your own RunPod or PC — you control the cost",
-                "You approve every video before it can post",
+                "Images included on every plan, any style",
+                "You approve every image and video before it can post",
                 "Every post carries its own tracked link",
               ].map((item) => (
                 <li key={item} className="flex items-center gap-2.5">
@@ -283,6 +290,37 @@ export default function HomePage() {
           </div>
         </section>
 
+        <section id="studio" className="mx-auto w-full max-w-6xl scroll-mt-24 px-4 py-16 sm:px-6">
+          <SectionHeading
+            eyebrow="Studio"
+            title="Images free on every plan. Video beyond trailers."
+            body="Positive prompt for what you want, negative prompt for what you do not want, any offered style, a cast of up to six characters, and preset, designed or permitted cloned voices. Generation runs on your own RunPod or PC, and each workflow opens only after it is tested and set live."
+          />
+          <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {GENERATION_MODES.map((entry, index) => (
+              <Reveal key={entry.mode} delayMs={(index % 3) * 110}>
+                <article className="rw-lift h-full rounded-card border bg-surface p-6">
+                  <Badge variant={entry.kind === "image" ? "success" : "info"}>
+                    {entry.kind === "image" ? "Included on every plan" : entry.shortLabel}
+                  </Badge>
+                  <h3 className="mt-4 font-heading text-lg font-semibold">{entry.label}</h3>
+                  <p className="mt-2 text-muted">{entry.description}</p>
+                </article>
+              </Reveal>
+            ))}
+            <Reveal delayMs={220}>
+              <article className="rw-lift h-full rounded-card border bg-surface p-6">
+                <Badge variant="warning">Voice with permission</Badge>
+                <h3 className="mt-4 font-heading text-lg font-semibold">Create or clone a voice</h3>
+                <p className="mt-2 text-muted">
+                  Use a preset voice, design a narrator, or clone your own voice with a saved
+                  permission statement. Delete a saved voice at any time.
+                </p>
+              </article>
+            </Reveal>
+          </div>
+        </section>
+
         <section id="features" className="mx-auto w-full max-w-6xl scroll-mt-24 px-4 py-16 sm:px-6">
           <SectionHeading
             eyebrow="Features"
@@ -331,7 +369,7 @@ export default function HomePage() {
           <SectionHeading
             eyebrow="Pricing"
             title="Clear monthly prices. Your power stays yours."
-            body="ReelWright charges for story plans, recipes, posting tools, results and Ask Reel. Videos run on your own RunPod account or your own PC, so plan prices never include graphics-card time. Payments are not switched on yet, so there is nothing to pay today."
+            body="Images are included on every plan, in any style. Free video is text-to-video and image-to-video up to 10 seconds; Starter adds video-to-video up to 1 minute; Pro goes up to 3 minutes. Generation runs on your own RunPod or PC, so prices never include graphics-card time. Payments are not switched on yet."
           />
           <div className="mt-10 grid gap-5 md:grid-cols-3">
             {PLAN_CATALOG.map((plan, index) => (
@@ -351,6 +389,7 @@ export default function HomePage() {
                         : `${plan.limits.storyPlans} open story plans`,
                       `${plan.limits.aiHelperDaily} Ask Reel questions per day`,
                       `${plan.limits.connectedAccounts} linked accounts`,
+                      ...planGenerationLines(plan.code),
                       "Your own RunPod or PC",
                     ].map((item) => (
                       <li key={item} className="flex items-center gap-2.5">
@@ -453,7 +492,7 @@ export default function HomePage() {
               <div aria-hidden="true" className="rw-orb rw-float absolute -right-8 -bottom-16 size-40 rounded-pill" />
               <div className="relative">
                 <h2 className="mx-auto max-w-2xl font-heading text-3xl font-semibold text-balance sm:text-4xl">
-                  Start your first 14-day story
+                  Start in Studio, then plan your story
                 </h2>
                 <p className="mx-auto mt-3 max-w-xl text-base text-muted">
                   Create your account, pick who you are, connect your power, and plan day one.
@@ -493,7 +532,7 @@ export default function HomePage() {
             </Link>
           </nav>
           <p className="w-full text-sm text-muted sm:w-auto sm:flex-1 sm:text-right">
-            One character. A linked story. Measured results. Demo numbers on this page are sample data.
+            Your cast. Images and films. Measured results. Demo numbers on this page are sample data.
           </p>
         </div>
       </footer>

@@ -42,6 +42,24 @@ RunPod wraps the job as `{"input": { ...job... }}`. The job is:
 - `input` accepts the story-job names ReelWright freezes (`scenePrompt`,
   `voiceoverText`, `hook`, …) or the recipe blank names (`scene`,
   `voiceover`, `hook`, `aspect`, `length`, `seed`, `characterImage`).
+  Story jobs (no `mode`) keep the old rules: length 3–15 seconds.
+- Generation jobs add `mode` (`text_to_image`, `image_to_image`,
+  `text_to_video`, `image_to_video`, `video_to_video`), `positivePrompt`,
+  `negativePrompt`, `style`, `durationSeconds` (1–180; images need none),
+  `maxDurationSeconds` (the plan cap ReelWright sends — 10 Free / 60
+  Starter / 180 Pro, 0 = mode not allowed; longer jobs are refused),
+  `cast` (max 6 characters), `voice` (`none`/`preset`/`designed`/`cloned`;
+  cloned is refused without `consentConfirmed: true`) and `scenePlan`
+  (max 36 chunks of ≤15s adding up to about the duration). Aspects:
+  `9:16`, `1:1`, `16:9`, `4:5`, `3:4`, `21:9`. Specs live in
+  `recipes/generation/`; no generation workflow is supplied yet, so real
+  generation recipes stay `recipe_not_ready` until the friend's handoff
+  pack passes its tests.
+- Cast/voice/scenePlan are validated, then passed to the workflow as
+  JSON-text blanks (`cast`, `voice`, `scenePlan`) plus simple blanks
+  (`castCount`, `sceneCount`, `voiceMode`, `voiceId`, `voiceText`,
+  `voiceLanguage`), so `inputMap` values stay simple. Reference/source
+  file ids must be plain ReelWright ids — never URLs or paths.
 - The worker writes blank values into the mapped node inputs only.
   Payloads are data: no shell commands, no downloads, no code execution,
   size and text-length limits, aspect/length/seed bounds checked.

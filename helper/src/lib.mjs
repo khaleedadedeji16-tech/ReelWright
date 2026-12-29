@@ -8,20 +8,59 @@
 export const HELPER_VERSION = "0.1.0";
 export const DEFAULT_COMFYUI_URL = "http://127.0.0.1:8188";
 export const MAX_TEXT_CHARS = 4000;
+export const MAX_CAST = 6;
+export const MAX_SCENE_CHUNKS = 36;
+export const MAX_DURATION_SECONDS = 180;
 
-const ASPECTS = new Set(["9:16", "1:1", "16:9"]);
+const MAX_PAYLOAD_BYTES = 512000;
+const MAX_NEGATIVE_CHARS = 2000;
+const MAX_STYLE_CHARS = 120;
+const MAX_CHUNK_SECONDS = 15;
+const LEGACY_MAX_LENGTH_SECONDS = 15;
+const ASPECTS = new Set(["9:16", "1:1", "16:9", "4:5", "3:4", "21:9"]);
+const MODES = new Set([
+  "text_to_image",
+  "image_to_image",
+  "text_to_video",
+  "image_to_video",
+  "video_to_video",
+]);
+const IMAGE_MODES = new Set(["text_to_image", "image_to_image"]);
+const VOICE_MODES = new Set(["none", "preset", "designed", "cloned"]);
 const PLACEHOLDER_RE = /todo|placeholder|replace[_-]?me/i;
 const NODE_ID_RE = /^\d{1,6}$/;
 const FILENAME_RE = /^[A-Za-z0-9][A-Za-z0-9._ -]*$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// ReelWright ids only: never a URL, path or shell fragment.
+const ID_RE = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
+const LANGUAGE_RE = /^[a-z]{2,3}(-[A-Za-z]{2,4})?$/;
+const CONTROL_RE = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/;
 
-// ReelWright story-job input names -> Recipe 1 blank names.
+// ReelWright story-job / generation input names -> blank names.
 const INPUT_ALIASES = {
   scenePrompt: "scene",
   voiceoverText: "voiceover",
   character_image: "characterImage",
   lengthSeconds: "length",
+  generationMode: "mode",
+  positive_prompt: "positivePrompt",
+  negative_prompt: "negativePrompt",
+  duration_seconds: "durationSeconds",
+  duration: "durationSeconds",
+  max_duration_seconds: "maxDurationSeconds",
+  scene_plan: "scenePlan",
+  reference_file_id: "referenceFileId",
+  source_file_id: "sourceFileId",
 };
+
+// Structured blanks: validated as objects/lists, never passed through raw.
+const STRUCTURED_KEYS = new Set(["cast", "voice", "scenePlan"]);
+// Id blanks that must be plain ReelWright ids, never URLs or paths.
+const ID_KEYS = ["referenceFileId", "sourceFileId", "inputFileId"];
+const CAST_FIELDS = { name: 80, role: 80, description: 500 };
+const CAST_ID_FIELDS = ["referenceFileId", "characterId", "personaId"];
+const VOICE_FIELDS = { description: 500 };
+const SCENE_FIELDS = { title: 120, transition: 80, voiceText: MAX_TEXT_CHARS };
 
 export class HelperError extends Error {
   constructor(code, message) {
@@ -93,35 +132,259 @@ export function redactConfig(config) {
   };
 }
 
+function bad(message) {
+  return new HelperError("bad_input", message);
+}
+
+function cleanText(value, label, maxChars) {
+  if (typeof value !== "string") throw bad(`Input '${label}' must be text.`);
+  const text = value.trim();
+  if (text.length > maxChars) throw bad(`Input '${label}' is too long.`);
+  if (CONTROL_RE.test(text)) throw bad(`Input '${label}' has characters that are not allowed.`);
+  return text;
+}
+
+function cleanId(value, label) {
+  if (typeof value !== "string" || !ID_RE.test(value.trim())) {
+    throw bad(`Input '${label}' must be a plain ReelWright id, not a link or file path.`);
+  }
+  return value.trim();
+}
+
+function cleanNumber(value, label) {
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    throw bad(`Input '${label}' must be a number.`);
+  }
+  return value;
+}
+
+function validateCast(raw) {
+  if (!Array.isArray(raw)) throw bad("Cast must be a list of characters.");
+  if (raw.length > MAX_CAST) throw bad(`A job can have at most ${MAX_CAST} characters in its cast.`);
+  return raw.map((entry) => {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
+      throw bad("Each cast character must be an object with a name or id.");
+    }
+    const allowed = new Set([...Object.keys(CAST_FIELDS), ...CAST_ID_FIELDS]);
+    if (Object.keys(entry).some((key) => !allowed.has(key))) {
+      throw bad("A cast character has fields ReelWright does not allow.");
+    }
+    const clean = {};
+    for (const [field, cap] of Object.entries(CAST_FIELDS)) {
+      if (entry[field] != null) clean[field] = cleanText(entry[field], `cast ${field}`, cap);
+    }
+    for (const field of CAST_ID_FIELDS) {
+      if (entry[field] != null) clean[field] = cleanId(entry[field], `cast ${field}`);
+    }
+    if (!clean.name && !CAST_ID_FIELDS.some((field) => clean[field])) {
+      throw bad("Each cast character needs a name or a character/persona/reference id.");
+    }
+    return clean;
+  });
+}
+
+function validateVoice(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw bad("Voice must be an object.");
+  const allowed = new Set([
+    "mode", "voiceId", "text", "language", "consentConfirmed", "consent", "hasConsent",
+    ...Object.keys(VOICE_FIELDS),
+  ]);
+  if (Object.keys(raw).some((key) => !allowed.has(key))) {
+    throw bad("Voice has fields ReelWright does not allow.");
+  }
+  const mode = raw.mode ?? "none";
+  if (!VOICE_MODES.has(mode)) throw bad("Voice mode must be none, preset, designed or cloned.");
+  const voice = { mode };
+  if (raw.voiceId != null) voice.voiceId = cleanId(raw.voiceId, "voice voiceId");
+  if (raw.text != null) voice.text = cleanText(raw.text, "voice text", MAX_TEXT_CHARS);
+  if (raw.language != null) {
+    const language = cleanText(raw.language, "voice language", 16);
+    if (language && !LANGUAGE_RE.test(language)) {
+      throw bad("Voice language must be a short code like en or en-GB.");
+    }
+    voice.language = language;
+  }
+  for (const [field, cap] of Object.entries(VOICE_FIELDS)) {
+    if (raw[field] != null) voice[field] = cleanText(raw[field], `voice ${field}`, cap);
+  }
+  const consent = ["consentConfirmed", "consent", "hasConsent"].some((key) => raw[key] === true);
+  if (consent) voice.consentConfirmed = true;
+  if (mode === "cloned" && !consent) {
+    // Consent foundation: a copied voice only ever runs with the voice
+    // owner's recorded yes, which ReelWright sends as consentConfirmed.
+    throw bad("A cloned voice needs the voice owner's consent before it can be used.");
+  }
+  return voice;
+}
+
+function validateScenePlan(raw) {
+  if (!Array.isArray(raw) || raw.length === 0) throw bad("Scene plan must be a list of short scenes.");
+  if (raw.length > MAX_SCENE_CHUNKS) {
+    throw bad(`A scene plan can have at most ${MAX_SCENE_CHUNKS} scenes.`);
+  }
+  return raw.map((entry) => {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
+      throw bad("Each scene in the scene plan must be an object.");
+    }
+    const allowed = new Set([
+      "prompt", "scenePrompt", "positivePrompt", "durationSeconds", "duration", "length",
+      ...Object.keys(SCENE_FIELDS),
+    ]);
+    if (Object.keys(entry).some((key) => !allowed.has(key))) {
+      throw bad("A scene in the scene plan has fields ReelWright does not allow.");
+    }
+    const promptRaw = entry.prompt ?? entry.scenePrompt ?? entry.positivePrompt;
+    const prompt = promptRaw != null ? cleanText(promptRaw, "scene prompt", MAX_TEXT_CHARS) : "";
+    if (!prompt) throw bad("Each scene in the scene plan needs prompt words.");
+    const durationRaw = entry.durationSeconds ?? entry.duration ?? entry.length;
+    if (durationRaw == null) throw bad("Each scene in the scene plan needs a durationSeconds length.");
+    const duration = cleanNumber(durationRaw, "scene durationSeconds");
+    if (!(duration > 0 && duration <= MAX_CHUNK_SECONDS)) {
+      throw bad(`Each scene must be ${MAX_CHUNK_SECONDS} seconds or less.`);
+    }
+    const clean = { prompt, durationSeconds: duration };
+    for (const [field, cap] of Object.entries(SCENE_FIELDS)) {
+      if (entry[field] != null) clean[field] = cleanText(entry[field], `scene ${field}`, cap);
+    }
+    return clean;
+  });
+}
+
+/**
+ * Validate job input blanks; return a clean object keyed by blank name.
+ * Backward compatible: a story job (no `mode`) keeps scene words and a
+ * 3-15 second length. A generation job (with `mode`) may run up to 180
+ * seconds, never above `maxDurationSeconds` when ReelWright sends it
+ * (10 Free / 60 Starter / 180 Pro, 0 = mode not allowed on this plan).
+ * Cast/voice/scenePlan are validated, then handed over as JSON-text blanks
+ * (plus simple voiceMode/voiceText/... blanks) so inputMap values stay
+ * simple. Nothing here is ever executed as code or a shell command.
+ * @returns {Record<string, any>}
+ */
 export function normalizeBlanks(rawInput) {
   if (!rawInput || typeof rawInput !== "object" || Array.isArray(rawInput)) {
-    throw new HelperError("bad_input", "Job input must be an object of simple blanks.");
+    throw bad("Job input must be an object of simple blanks.");
   }
+  let serialized;
+  try {
+    serialized = JSON.stringify(rawInput);
+  } catch {
+    throw bad("Job input must be plain JSON data.");
+  }
+  if (!serialized || serialized.length > MAX_PAYLOAD_BYTES) {
+    throw bad("This job input is too large.");
+  }
+
   const blanks = {};
+  const structured = {};
   for (const [key, value] of Object.entries(rawInput)) {
     const blankKey = INPUT_ALIASES[key] ?? key;
-    if (typeof value === "string") {
-      if (value.length > MAX_TEXT_CHARS) {
-        throw new HelperError("bad_input", `Input '${key}' is too long.`);
-      }
-      blanks[blankKey] = value.trim();
-    } else if (typeof value === "number" && Number.isFinite(value)) {
-      blanks[blankKey] = value;
+    if (STRUCTURED_KEYS.has(blankKey)) {
+      if (value != null) structured[blankKey] = value;
+    } else if (typeof value === "string") {
+      blanks[blankKey] = cleanText(value, key, MAX_TEXT_CHARS);
+    } else if (typeof value === "number") {
+      blanks[blankKey] = cleanNumber(value, key);
     }
-    // Objects/lists/booleans/null are dropped: blanks are simple values.
+    // Other objects/lists/booleans/null are dropped: blanks are simple
+    // values only, never structures the Helper would have to interpret.
   }
-  if (!blanks.scene) throw new HelperError("bad_input", "This job has no scene words.");
+
+  const mode = blanks.mode;
+  if (mode != null && !MODES.has(mode)) {
+    throw bad(
+      "Mode must be text_to_image, image_to_image, text_to_video, image_to_video or video_to_video.",
+    );
+  }
+
+  // Prompt words: scene (story) and positivePrompt (generation) mirror.
+  if (!blanks.scene && blanks.positivePrompt) blanks.scene = blanks.positivePrompt;
+  if (!blanks.positivePrompt && blanks.scene) blanks.positivePrompt = blanks.scene;
+  if (!blanks.scene) throw bad("This job has no scene words.");
+  if (blanks.negativePrompt && blanks.negativePrompt.length > MAX_NEGATIVE_CHARS) {
+    throw bad("Input 'negativePrompt' is too long.");
+  }
+  if (blanks.style && blanks.style.length > MAX_STYLE_CHARS) throw bad("Input 'style' is too long.");
+  for (const key of ID_KEYS) {
+    if (blanks[key]) blanks[key] = cleanId(blanks[key], key);
+  }
+  const characterImage = blanks.characterImage;
+  if (
+    characterImage &&
+    (characterImage.includes("..") || characterImage.includes("/") || characterImage.includes("\\"))
+  ) {
+    throw bad("Input 'characterImage' must be a plain file name or id, not a path.");
+  }
+
   blanks.aspect = blanks.aspect ?? "9:16";
   if (!ASPECTS.has(blanks.aspect)) {
-    throw new HelperError("bad_input", "Aspect must be 9:16, 1:1 or 16:9.");
+    throw bad("Aspect must be 9:16, 1:1, 16:9, 4:5, 3:4 or 21:9.");
   }
-  blanks.length = blanks.length ?? 6;
-  if (typeof blanks.length !== "number" || blanks.length < 3 || blanks.length > 15) {
-    throw new HelperError("bad_input", "Length must be between 3 and 15 seconds.");
+
+  // Duration: length (story) and durationSeconds (generation) mirror.
+  if (blanks.durationSeconds == null && blanks.length != null) blanks.durationSeconds = blanks.length;
+  if (blanks.length == null && blanks.durationSeconds != null) blanks.length = blanks.durationSeconds;
+  let cap = blanks.maxDurationSeconds;
+  if (cap != null) {
+    cap = cleanNumber(cap, "maxDurationSeconds");
+    if (!(cap >= 0 && cap <= MAX_DURATION_SECONDS)) {
+      throw bad(`maxDurationSeconds must be between 0 and ${MAX_DURATION_SECONDS}.`);
+    }
+    blanks.maxDurationSeconds = cap;
   }
+
+  const scenePlan = "scenePlan" in structured ? validateScenePlan(structured.scenePlan) : null;
+  if (scenePlan && blanks.durationSeconds == null) {
+    const total = scenePlan.reduce((sum, chunk) => sum + chunk.durationSeconds, 0);
+    blanks.durationSeconds = total;
+    blanks.length = total;
+  }
+
+  if (!(IMAGE_MODES.has(mode) && blanks.durationSeconds == null)) {
+    // Pictures have no length; do not invent one. Everything else is timed.
+    const duration = cleanNumber(blanks.durationSeconds ?? 6, "durationSeconds");
+    if (mode == null) {
+      // Story job: the old rule, unchanged, unless a plan cap says less.
+      if (!(duration >= 3 && duration <= LEGACY_MAX_LENGTH_SECONDS)) {
+        throw bad("Length must be between 3 and 15 seconds.");
+      }
+    } else if (!(duration >= 1 && duration <= MAX_DURATION_SECONDS)) {
+      throw bad(`Duration must be between 1 and ${MAX_DURATION_SECONDS} seconds.`);
+    }
+    if (cap != null && duration > cap) throw bad("This video is longer than your plan allows.");
+    blanks.durationSeconds = duration;
+    blanks.length = duration;
+  }
+
+  if (scenePlan) {
+    const total = scenePlan.reduce((sum, chunk) => sum + chunk.durationSeconds, 0);
+    const duration = blanks.durationSeconds ?? total;
+    if (Math.abs(total - duration) > Math.max(2, duration * 0.05)) {
+      throw bad("The scene plan lengths do not add up to the video length.");
+    }
+    blanks.scenePlan = JSON.stringify(scenePlan);
+    blanks.sceneCount = scenePlan.length;
+  }
+
+  if ("cast" in structured) {
+    const cast = validateCast(structured.cast);
+    blanks.cast = JSON.stringify(cast);
+    blanks.castCount = cast.length;
+  }
+
+  if ("voice" in structured) {
+    const voice = validateVoice(structured.voice);
+    if (!voice.text && blanks.voiceover) voice.text = blanks.voiceover;
+    blanks.voice = JSON.stringify(voice);
+    blanks.voiceMode = voice.mode;
+    if (voice.voiceId) blanks.voiceId = voice.voiceId;
+    if (voice.text) blanks.voiceText = voice.text;
+    if (voice.language) blanks.voiceLanguage = voice.language;
+  }
+
   blanks.seed = blanks.seed ?? 0;
   if (!Number.isInteger(blanks.seed) || blanks.seed < 0 || blanks.seed > 2147483647) {
-    throw new HelperError("bad_input", "Seed must be a whole number from 0 to 2147483647.");
+    throw bad("Seed must be a whole number from 0 to 2147483647.");
   }
   return blanks;
 }

@@ -54,6 +54,21 @@ mapped ComfyUI node inputs, posts to local ComfyUI `/prompt`, polls
 recipes, bad blanks and unsafe output filenames are refused with plain
 error codes. Nothing from the server is run as shell or code.
 
+Blank validation matches the RunPod worker exactly. Story jobs (no
+`mode`) keep scene words and a 3–15 second length. Generation jobs add
+`mode` (`text_to_image`, `image_to_image`, `text_to_video`,
+`image_to_video`, `video_to_video`), `positivePrompt`, `negativePrompt`,
+`style`, `durationSeconds` (1–180; images need none),
+`maxDurationSeconds` (plan cap ReelWright sends — 10 Free / 60 Starter /
+180 Pro, 0 = mode not allowed), `cast` (max 6), `voice`
+(`none`/`preset`/`designed`/`cloned`; cloned refused without
+`consentConfirmed: true`) and `scenePlan` (max 36 chunks of ≤15s adding
+up to about the duration). Cast/voice/scenePlan reach the workflow as
+JSON-text blanks plus simple `castCount`/`sceneCount`/`voiceMode`/
+`voiceText` blanks. Specs: `recipes/generation/` (no real generation
+workflow supplied yet). Try it with
+`node src/cli.mjs dry-run --mock-job examples/mock-generation-job.json`.
+
 ## Token storage
 
 The pairing token is saved in `config.json` in the OS config folder:
@@ -74,5 +89,6 @@ localhost development).
 | --- | --- |
 | `src/cli.mjs` | Commands, network and config file handling. |
 | `src/lib.mjs` | Pure validation/prompt-building helpers (unit-tested from `tests/helper-cli.test.mts`). |
-| `examples/mock-job.json` | A claim-shaped mock job for `dry-run`. |
+| `examples/mock-job.json` | A claim-shaped mock story job for `dry-run`. |
+| `examples/mock-generation-job.json` | A claim-shaped mock generation job (60s text-to-video, cast, voice, scene plan) for `dry-run`. Mock only — not a real recipe. |
 | `package.json` | No dependencies; `npm run dry-run` tries the mock job. |

@@ -508,6 +508,229 @@ export type Database = {
         };
         Relationships: [];
       };
+      generation_request_cast: {
+        Row: {
+          id: string;
+          generation_request_id: string;
+          user_id: string;
+          character_id: string | null;
+          persona_id: string | null;
+          display_name: string;
+          role_in_scene: string | null;
+          position: number;
+          reference_file_id: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          generation_request_id: string;
+          user_id: string;
+          character_id?: string | null;
+          persona_id?: string | null;
+          display_name: string;
+          role_in_scene?: string | null;
+          position: number;
+          reference_file_id?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          generation_request_id?: string;
+          user_id?: string;
+          character_id?: string | null;
+          persona_id?: string | null;
+          display_name?: string;
+          role_in_scene?: string | null;
+          position?: number;
+          reference_file_id?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "generation_request_cast_character_id_fkey";
+            columns: ["character_id"];
+            isOneToOne: false;
+            referencedRelation: "characters";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "generation_request_cast_generation_request_id_fkey";
+            columns: ["generation_request_id"];
+            isOneToOne: false;
+            referencedRelation: "generation_requests";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "generation_request_cast_persona_id_fkey";
+            columns: ["persona_id"];
+            isOneToOne: false;
+            referencedRelation: "personas";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "generation_request_cast_reference_file_id_fkey";
+            columns: ["reference_file_id"];
+            isOneToOne: false;
+            referencedRelation: "files";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      generation_requests: {
+        Row: {
+          id: string;
+          user_id: string;
+          audience: string;
+          mode: Database["public"]["Enums"]["generation_mode"];
+          status: Database["public"]["Enums"]["generation_request_status"];
+          destination: Database["public"]["Enums"]["generation_destination"];
+          title: string | null;
+          positive_prompt: string;
+          negative_prompt: string | null;
+          style: string;
+          aspect: string | null;
+          duration_seconds: number | null;
+          plan_code_snapshot: string | null;
+          max_duration_seconds: number | null;
+          edit_instruction: string | null;
+          reference_character_id: string | null;
+          reference_persona_id: string | null;
+          reference_file_id: string | null;
+          source_file_id: string | null;
+          source_description: string | null;
+          voice_id: string | null;
+          voice_mode: string;
+          voice_text: string | null;
+          workflow_template_id: string | null;
+          recipe_key: string | null;
+          recipe_version: number | null;
+          job_id: string | null;
+          error_code: string | null;
+          idempotency_key: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          audience: string;
+          mode: Database["public"]["Enums"]["generation_mode"];
+          status?: Database["public"]["Enums"]["generation_request_status"];
+          destination?: Database["public"]["Enums"]["generation_destination"];
+          title?: string | null;
+          positive_prompt: string;
+          negative_prompt?: string | null;
+          style: string;
+          aspect?: string | null;
+          duration_seconds?: number | null;
+          plan_code_snapshot?: string | null;
+          max_duration_seconds?: number | null;
+          edit_instruction?: string | null;
+          reference_character_id?: string | null;
+          reference_persona_id?: string | null;
+          reference_file_id?: string | null;
+          source_file_id?: string | null;
+          source_description?: string | null;
+          voice_id?: string | null;
+          voice_mode?: string;
+          voice_text?: string | null;
+          workflow_template_id?: string | null;
+          recipe_key?: string | null;
+          recipe_version?: number | null;
+          job_id?: string | null;
+          error_code?: string | null;
+          idempotency_key?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          audience?: string;
+          mode?: Database["public"]["Enums"]["generation_mode"];
+          status?: Database["public"]["Enums"]["generation_request_status"];
+          destination?: Database["public"]["Enums"]["generation_destination"];
+          title?: string | null;
+          positive_prompt?: string;
+          negative_prompt?: string | null;
+          style?: string;
+          aspect?: string | null;
+          duration_seconds?: number | null;
+          plan_code_snapshot?: string | null;
+          max_duration_seconds?: number | null;
+          edit_instruction?: string | null;
+          reference_character_id?: string | null;
+          reference_persona_id?: string | null;
+          reference_file_id?: string | null;
+          source_file_id?: string | null;
+          source_description?: string | null;
+          voice_id?: string | null;
+          voice_mode?: string;
+          voice_text?: string | null;
+          workflow_template_id?: string | null;
+          recipe_key?: string | null;
+          recipe_version?: number | null;
+          job_id?: string | null;
+          error_code?: string | null;
+          idempotency_key?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "generation_requests_job_id_fkey";
+            columns: ["job_id"];
+            isOneToOne: false;
+            referencedRelation: "jobs";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "generation_requests_reference_character_id_fkey";
+            columns: ["reference_character_id"];
+            isOneToOne: false;
+            referencedRelation: "characters";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "generation_requests_reference_file_id_fkey";
+            columns: ["reference_file_id"];
+            isOneToOne: false;
+            referencedRelation: "files";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "generation_requests_reference_persona_id_fkey";
+            columns: ["reference_persona_id"];
+            isOneToOne: false;
+            referencedRelation: "personas";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "generation_requests_source_file_id_fkey";
+            columns: ["source_file_id"];
+            isOneToOne: false;
+            referencedRelation: "files";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "generation_requests_voice_id_fkey";
+            columns: ["voice_id"];
+            isOneToOne: false;
+            referencedRelation: "voices";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "generation_requests_workflow_template_id_fkey";
+            columns: ["workflow_template_id"];
+            isOneToOne: false;
+            referencedRelation: "workflow_templates";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       gpu_connection_secrets: {
         Row: {
           id: string;
@@ -2261,6 +2484,74 @@ export type Database = {
         };
         Relationships: [];
       };
+      voices: {
+        Row: {
+          id: string;
+          user_id: string;
+          name: string;
+          kind: Database["public"]["Enums"]["voice_kind"];
+          status: Database["public"]["Enums"]["voice_status"];
+          ownership_basis: Database["public"]["Enums"]["voice_ownership_basis"];
+          language: string | null;
+          description: string | null;
+          consent_attested_at: string | null;
+          consent_statement_version: string | null;
+          sample_file_id: string | null;
+          sample_metadata: Json;
+          provider: string | null;
+          provider_voice_id: string | null;
+          deleted_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          name: string;
+          kind: Database["public"]["Enums"]["voice_kind"];
+          status?: Database["public"]["Enums"]["voice_status"];
+          ownership_basis: Database["public"]["Enums"]["voice_ownership_basis"];
+          language?: string | null;
+          description?: string | null;
+          consent_attested_at?: string | null;
+          consent_statement_version?: string | null;
+          sample_file_id?: string | null;
+          sample_metadata?: Json;
+          provider?: string | null;
+          provider_voice_id?: string | null;
+          deleted_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          name?: string;
+          kind?: Database["public"]["Enums"]["voice_kind"];
+          status?: Database["public"]["Enums"]["voice_status"];
+          ownership_basis?: Database["public"]["Enums"]["voice_ownership_basis"];
+          language?: string | null;
+          description?: string | null;
+          consent_attested_at?: string | null;
+          consent_statement_version?: string | null;
+          sample_file_id?: string | null;
+          sample_metadata?: Json;
+          provider?: string | null;
+          provider_voice_id?: string | null;
+          deleted_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "voices_sample_file_id_fkey";
+            columns: ["sample_file_id"];
+            isOneToOne: false;
+            referencedRelation: "files";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       workflow_templates: {
         Row: {
           id: string;
@@ -2422,6 +2713,21 @@ export type Database = {
         | "image"
         | "audio"
         | "other";
+      generation_destination: "standard" | "public_promo" | "fanvue_only";
+      generation_mode:
+        | "text_to_image"
+        | "image_to_image"
+        | "text_to_video"
+        | "image_to_video"
+        | "video_to_video";
+      generation_request_status:
+        | "draft"
+        | "waiting_setup"
+        | "queued"
+        | "running"
+        | "succeeded"
+        | "failed"
+        | "cancelled";
       gpu_provider: "runpod" | "own_pc";
       gpu_source: "site" | "own_runpod" | "own_pc";
       help_message_author: "user" | "admin" | "system";
@@ -2508,6 +2814,15 @@ export type Database = {
         | "incomplete";
       tracked_link_status: "active" | "disabled";
       user_role: "author" | "creator" | "fanvue";
+      voice_kind: "preset" | "designed" | "cloned";
+      voice_ownership_basis: "own_voice" | "licensed_voice" | "preset_voice";
+      voice_status:
+        | "draft"
+        | "pending_sample"
+        | "pending_consent"
+        | "ready"
+        | "disabled"
+        | "deleted";
       workflow_kind: "image" | "video_shot";
     };
     CompositeTypes: {

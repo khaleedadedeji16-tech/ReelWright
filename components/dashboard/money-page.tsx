@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/table";
 import type { Viewer } from "@/lib/auth/session";
 import { formatDashboardDate } from "@/lib/dashboard/view-models";
+import { planGenerationLines } from "@/lib/generation/catalog";
 import { loadMoneyPage } from "@/lib/money/loaders";
 import {
   formatPlanPrice,
@@ -86,10 +87,13 @@ function PlanCard({
           <li>{limitWords(plan.limits.storyPlans, "open story plans")}</li>
           <li>{limitWords(plan.limits.aiHelperDaily, "Ask Reel questions per day")}</li>
           <li>{limitWords(plan.limits.connectedAccounts, "connected accounts")}</li>
+          {planGenerationLines(plan.code).map((line) => (
+            <li key={line}>{line}</li>
+          ))}
         </ul>
         <p className="text-sm text-muted">
-          You always use your own RunPod or PC for videos, so plan prices never include
-          graphics-card time.
+          Images are included on every plan, in any style. You always use your own RunPod or PC
+          for generation, so plan prices never include graphics-card time.
         </p>
         {isCurrent ? (
           <p className="text-sm text-success-text">This is the plan you are on now.</p>

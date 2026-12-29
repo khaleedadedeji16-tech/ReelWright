@@ -70,6 +70,123 @@ class ValidateJobPayloadTests(unittest.TestCase):
         self.assertEqual(payload, original)
 
 
+def generation_input(**overrides):
+    data = {
+        "mode": "text_to_video",
+        "positivePrompt": "Ada and Ben relight a lighthouse",
+        "negativePrompt": "blurry, watermark",
+        "style": "cinematic, warm light",
+        "aspect": "21:9",
+        "durationSeconds": 60,
+        "maxDurationSeconds": 60,
+        "seed": 7,
+        "cast": [
+            {"name": "Ada", "role": "hero", "characterId": "char-ada-1"},
+            {"name": "Ben", "role": "friend", "referenceFileId": "file-ben-1"},
+        ],
+        "voice": {
+            "mode": "preset",
+            "voiceId": "preset-storyteller-1",
+            "text": "Some doors only open once.",
+            "language": "en-GB",
+        },
+        "scenePlan": [
+            {"prompt": f"Scene {i}", "durationSeconds": 10, "voiceText": "Line."}
+            for i in range(6)
+        ],
+    }
+    data.update(overrides)
+    return data
+
+
+class GenerationBlanksTests(unittest.TestCase):
+    def test_generation_job_blanks_are_simple_and_mirrored(self):
+        blanks = worker.normalize_blanks(generation_input())
+        self.assertEqual(blanks["mode"], "text_to_video")
+        self.assertEqual(blanks["scene"], blanks["positivePrompt"])
+        self.assertEqual(blanks["length"], 60)
+        self.assertEqual(blanks["durationSeconds"], 60)
+        self.assertEqual(blanks["aspect"], "21:9")
+        self.assertEqual(blanks["castCount"], 2)
+        self.assertIn('"name":"Ada"', blanks["cast"])
+        self.assertEqual(blanks["voiceMode"], "preset")
+        self.assertEqual(blanks["voiceText"], "Some doors only open once.")
+        self.assertEqual(blanks["voiceLanguage"], "en-GB")
+        self.assertEqual(blanks["sceneCount"], 6)
+        self.assertTrue(all(isinstance(v, (str, int, float)) for v in blanks.values()))
+
+    def test_plan_caps_and_absolute_cap_are_enforced(self):
+        # Free cap 10, Starter cap 60, Pro cap 180; 0 = mode not allowed.
+        for duration, cap in ((11, 10), (61, 60), (181, 180), (10, 0)):
+            with self.assertRaises(worker.JobError):
+                worker.normalize_blanks(
+                    generation_input(durationSeconds=duration, maxDurationSeconds=cap, scenePlan=None)
+                )
+        blanks = worker.normalize_blanks(
+            generation_input(mode="video_to_video", durationSeconds=180, maxDurationSeconds=180,
+                             scenePlan=[{"prompt": "x", "durationSeconds": 15}] * 12)
+        )
+        self.assertEqual(blanks["durationSeconds"], 180)
+
+    def test_image_modes_need_no_duration_and_new_aspects_work(self):
+        for aspect in ("4:5", "3:4", "21:9"):
+            blanks = worker.normalize_blanks(
+                {"mode": "text_to_image", "positivePrompt": "A poster", "aspect": aspect}
+            )
+            self.assertEqual(blanks["aspect"], aspect)
+            self.assertNotIn("durationSeconds", blanks)
+        blanks = worker.normalize_blanks(
+            {"mode": "image_to_image", "positivePrompt": "Beach background",
+             "referenceFileId": "file-1"}
+        )
+        self.assertEqual(blanks["referenceFileId"], "file-1")
+
+    def test_cast_voice_and_scene_plan_limits(self):
+        bad_inputs = (
+            generation_input(cast=[{"name": f"C{i}"} for i in range(7)]),
+            generation_input(cast=[{"name": "Ada", "referenceFileId": "https://evil.example/x.png"}]),
+            generation_input(cast=[{"name": "Ada", "run": "rm -rf"}]),
+            generation_input(cast=[{"role": "hero"}]),
+            generation_input(voice={"mode": "cloned", "voiceId": "v1", "text": "Hi"}),
+            generation_input(voice={"mode": "preset", "text": "x" * 4001}),
+            generation_input(voice={"mode": "preset", "language": "english!"}),
+            generation_input(scenePlan=[{"prompt": "x", "durationSeconds": 16}] * 4),
+            generation_input(scenePlan=[{"prompt": "x", "durationSeconds": 5}] * 37,
+                             durationSeconds=180, maxDurationSeconds=180),
+            generation_input(scenePlan=[{"prompt": "x", "durationSeconds": 10}]),
+            generation_input(mode="text_to_film"),
+            generation_input(style="x" * 121),
+            generation_input(negativePrompt="x" * 2001),
+            generation_input(sourceFileId="../secret.mp4"),
+            generation_input(durationSeconds=float("nan")),
+        )
+        for data in bad_inputs:
+            with self.assertRaises(worker.JobError):
+                worker.normalize_blanks(data)
+
+    def test_cloned_voice_with_consent_and_designed_voice_pass(self):
+        blanks = worker.normalize_blanks(
+            generation_input(
+                voice={"mode": "cloned", "voiceId": "clone-1", "text": "Hello",
+                       "language": "en", "consentConfirmed": True}
+            )
+        )
+        self.assertEqual(blanks["voiceMode"], "cloned")
+        self.assertIn('"consentConfirmed":true', blanks["voice"])
+        blanks = worker.normalize_blanks(
+            generation_input(voice={"mode": "designed", "description": "Warm storyteller",
+                                    "text": "Hello"})
+        )
+        self.assertEqual(blanks["voiceMode"], "designed")
+
+    def test_story_job_rules_unchanged(self):
+        blanks = worker.normalize_blanks({"scenePrompt": "Dawn", "lengthSeconds": 15})
+        self.assertEqual(blanks["length"], 15)
+        self.assertNotIn("mode", blanks)
+        with self.assertRaises(worker.JobError):
+            worker.normalize_blanks({"scenePrompt": "Dawn", "length": 16})
+
+
 class HandlerTests(unittest.TestCase):
     def test_dry_run_returns_mock_reference_without_comfyui(self):
         payload = valid_job()
